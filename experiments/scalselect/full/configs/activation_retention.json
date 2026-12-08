@@ -1,0 +1,14 @@
+[
+  {
+    "max_tokens": 1024,
+    "stride": 1
+  },
+  {
+    "max_tokens": 2048,
+    "stride": 2
+  },
+  {
+    "max_tokens": 4096,
+    "stride": 4
+  }
+]

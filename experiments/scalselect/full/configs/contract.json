@@ -1,0 +1,50 @@
+{
+  "kernel": "5.15.0-86-generic",
+  "python": "3.12.3",
+  "gpu": "NVIDIA A100-PCIE-40GB, 40960 MiB, 595.71.05",
+  "cpu_quota": "1000000 100000",
+  "ram_cgroup_bytes": 77309411328,
+  "disk_reserve_GiB": 0,
+  "max_gpus": 1,
+  "seed": 42,
+  "min_max_pixels": [
+    65536,
+    1048576
+  ],
+  "context": 32768,
+  "rank": 16,
+  "alpha": 32,
+  "dropout": 0.05,
+  "lr": 0.0001,
+  "microbatch": 1,
+  "grad_acc": 16,
+  "optimizer": "AdamW",
+  "weight_decay": 0,
+  "warmup_ratio": 0.03,
+  "official_commit": "c5be4774d0775a9e3e61a81d3651fa33512fba7d",
+  "dtype": "bfloat16",
+  "attention_backend": "sdpa with first-layer causal QK readout",
+  "svd": "numpy.linalg.svd full_matrices=False",
+  "cur_threshold": 0.9,
+  "attention_mass": 0.9,
+  "run_name": "full-scal-select-visual-janus-joint-v1",
+  "source_revisions": {
+    "janus": "85d0a762853d98ddeca92e2de64189063809c010",
+    "vinci": "974a038fb6f695e7a935112d4df430926fc468b3"
+  },
+  "model_revision": "0c351dd01ed87e9c1b53cbc748cba10e6187ff3b",
+  "scope": "Every row of 22 Janus and 15 Vinci SFT parquet files",
+  "janus_eligibility": "one or more native decodable images; preserve role and image order; no image-free fallback",
+  "exclusions": "frozen dev families and exact dev hashes, cross-source duplicate code/image, malformed input, complete sequence >32768",
+  "dedup_priority": "first eligible public row in configs/shards.json traversal; frozen dev excluded first",
+  "quota": "round half up 10 percent of combined eligible N, allocate per-source floor(N/10) then largest remainders",
+  "selection": "Within each source, descending native ScalSelect leverage score; record_key tie break. Only if native coverage < K, fill exact deficit with eligible NA by SHA256(42|fallback|key). Janus visual eligibility holds throughout.",
+  "training": "one fresh base + LoRA adapter on shuffled union of both selected lists; one traversal, pad final global batch to 16; separate dev and token-weighted combined dev",
+  "scheduler": "AdamW cosine with positive initial learning rate, warmup ratio 0.03",
+  "dev": {
+    "janus": "32 image-bearing public records, 16 demo and 16 web_edit; remove normalized instruction-template families and exact image/answer duplicates before ranking; guaranteed excluded from joint SFT",
+    "vinci": "frozen 32 plot2code_circuit holdout"
+  },
+  "feature_aggregation": "full-pool column center/std + row L2 + float64 Gram eigenbasis; direct thin SVD reference check on real rows",
+  "disk": "During scan, verify the next public shard concurrently when tmpfs has room. Scratch feature matrices retired after both source ranks and per-row score export are durable; record per-shard SHA256 before retirement."
+}
