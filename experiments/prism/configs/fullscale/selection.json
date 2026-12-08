@@ -1,0 +1,15 @@
+{
+  "policy": "global_scored_top10",
+  "budget_fraction": [1, 10],
+  "budget_basis": "eligible_train_pool_per_source",
+  "quota_rounding": "half_up",
+  "tie_break": "record_key_ascending",
+  "unsupported": "exclude_and_fail_if_budget_cannot_be_met",
+  "baseline_order": {
+    "prism": "ascending",
+    "scalselect": "descending",
+    "datatailor": "descending",
+    "self_filter": "ascending"
+  },
+  "self_filter_order_input": "ordinal position produced by the method's dynamic neighbor filter"
+}

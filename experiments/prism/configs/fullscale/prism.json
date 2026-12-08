@@ -1,0 +1,14 @@
+{
+  "variant": "PRISM-v5-NativeSupport-FullPool",
+  "freeze_dir": "manifests/public_seed42_fullscale_v3/freeze_v1",
+  "janus_features": "artifacts/fullscale/prism/features",
+  "scratch_parent": "/dev/shm",
+  "storage_dtype": "float32",
+  "scratch_reserve_bytes": 0,
+  "persistent_reserve_bytes": 0,
+  "feature_dim": 4096,
+  "gpu_quota": 3,
+  "feature_timeout_seconds": 1209600,
+  "max_length": 32768,
+  "seed": 42
+}

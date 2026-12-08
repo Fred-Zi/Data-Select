@@ -1,0 +1,119 @@
+{
+  "run_name": "public_seed42_fullscale_v3",
+  "status": "FULL_SOURCE_INGESTION_ENABLED_RANKING_AND_TRAINING_PENDING",
+  "path_policy": "resolve paths relative to this repository root; external writable data root must be configured explicitly",
+  "sources": {
+    "JanusCode": {
+      "repo": "QiushiSun/JanusCode-800K",
+      "revision": "85d0a762853d98ddeca92e2de64189063809c010",
+      "all_training_parquet_shards": true
+    },
+    "VinciCoder": {
+      "repo": "DocTron-Hub/VinciCoder-1.6M-SFT",
+      "revision": "974a038fb6f695e7a935112d4df430926fc468b3",
+      "all_training_parquet_shards": true
+    }
+  },
+  "source_lock_sha256": "475aa364d0fac67c31f987dbe3af1ed60e6968d81d3374beb365d1e15cc83cdb",
+  "base_model": {
+    "repo": "Qwen/Qwen3-VL-8B-Instruct",
+    "revision": "0c351dd01ed87e9c1b53cbc748cba10e6187ff3b"
+  },
+  "seed": 42,
+  "gpu_quota_this_host": 3,
+  "gpu_quota_other_hosts": 0,
+  "global_gpu_limit": 6,
+  "share_busy_gpu": false,
+  "persistent_reserve_bytes": 5368709120,
+  "persistent_data_root": "manifests/public_seed42_fullscale_v3",
+  "split": {
+    "freeze_before_scoring": true,
+    "dev_fraction": 0.1,
+    "groups": [
+      "code_hash",
+      "image_hash",
+      "normalized_first_user_template_hash",
+      "code_plus_images_hash"
+    ],
+    "use_transitive_components": true,
+    "dev_diagnostic_cap_per_source": 512,
+    "eligibility_max_length": 32768,
+    "truncate_GT": false,
+    "reuse_private_old_split": false
+  },
+  "selection": {
+    "ratio": 0.1,
+    "integer_allocation": "largest_remainder",
+    "common_task_modality_support_quotas": true,
+    "unsupported_rule": "shared frozen record_key ascending fallback",
+    "ties": "record_key ascending",
+    "methods": [
+      "PRISM-v5-Controlled",
+      "ScalSelect-Controlled",
+      "DataTailor-Fixed-Controlled",
+      "Self-Filter-CLIP-Controlled"
+    ],
+    "silent_approximation_allowed": false
+  },
+  "training": {
+    "stage_status": "NOT_IMPLEMENTED_OR_EXECUTED_FOR_FULL_POOL",
+    "dtype": "BF16 base and FP32 LoRA",
+    "lora_rank": 16,
+    "lora_alpha": 32,
+    "lora_dropout": 0.05,
+    "target": "language all-linear excluding lm_head",
+    "freeze_vision_and_aligner": true,
+    "max_length": 32768,
+    "image_min_pixels": 65536,
+    "image_max_pixels": 1048576,
+    "image_min_tokens": 64,
+    "image_max_tokens": 1024,
+    "microbatch": 1,
+    "effective_batch": 16,
+    "accumulation_single_gpu": 16,
+    "optimizer": "AdamW",
+    "lr": 0.0001,
+    "betas": [
+      0.9,
+      0.999
+    ],
+    "eps": 1e-08,
+    "weight_decay": 0.01,
+    "gradient_clip": 1.0,
+    "scheduler": "cosine",
+    "warmup_fraction": 0.03,
+    "reset_base_before_each_final_SFT": true,
+    "max_epochs": 10,
+    "minimum_epochs_before_early_stop": 1,
+    "dev_evaluate_every_epoch_fraction": 0.1,
+    "minimum_relative_dev_CE_improvement": 0.001,
+    "patience_evaluations": 5,
+    "common_source_cohort_stop": "all four variants meet patience at the same optimizer update; save best adapter per variant",
+    "maximum_budget_without_plateau_is_not_convergence": true,
+    "sample_boundary_resume_required": true,
+    "dev_metric": "local independent last-assistant token-weighted CE; not an official benchmark"
+  },
+  "self_filter_ranker": {
+    "stage_status": "FULL_POOL_WARMUP_NOT_IMPLEMENTED_OR_EXECUTED",
+    "joint_score_net_and_target_LoRA": true,
+    "CLIP_model": "openai/clip-vit-large-patch14",
+    "CLIP_revision": "32bd64288804d66eefd0ccbe215aa642df71cc41",
+    "image_feature_dim": 768,
+    "text_feature_dim": 768,
+    "feature_text_max_tokens": 77,
+    "target_GT_truncated": false,
+    "full_pool_update_budget_must_be_frozen_before_training": true,
+    "nearest": "official exact dynamic nearest; ANN requires separate approx name",
+    "ranking_quality_must_be_reported_separately": true
+  },
+  "implementation_pending": [
+    "stream full native sample manifests with image hashes and source row recovery",
+    "full eligibility and transitive duplicate-group partition freeze",
+    "external-storage feature matrices with per-sample completion index",
+    "full-scale exact/explicit approx resource validation per method",
+    "full selected-set cohort training with dev stopping, per-sample optimizer recovery, best adapter reload"
+  ],
+  "reserve_authorization": "用户明确要求：保留5g即可",
+  "ingestion_workers": 3,
+  "ingestion_timeout_seconds": 604800
+}
