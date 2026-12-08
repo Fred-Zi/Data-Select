@@ -1,0 +1,1 @@
+{"groups": {"Top": {"n": 132884, "mean_sample_ppl": 1.8931635413954955}, "Bottom": {"n": 132884, "mean_sample_ppl": 1.9917764494971744}, "Top-only": {"n": 54424, "mean_sample_ppl": 2.0571374177517856}, "Bottom-only": {"n": 54424, "mean_sample_ppl": 2.2979149732453825}}, "top_minus_bottom": -0.09861290810167889}

@@ -1,0 +1,37 @@
+{
+  "state": "rules_fixed_final_ids_pending_full_pool_scoring",
+  "scope": "all_controlled_methods",
+  "strata": [
+    "source",
+    "task",
+    "modality",
+    "common_focus_support"
+  ],
+  "fraction": 0.1,
+  "common_random_seed": 42,
+  "score_requirements": [
+    "verified_native_input_message_contract",
+    "all_input_images_reliably_mapped",
+    "verified_input_render_alignment",
+    "verified_visible_paint_contract",
+    "verified_actual_processor_grid_and_budget",
+    "all_and_mid_scores_finite_on_the_same_samples",
+    "task_specific_real_region_quality_acceptance"
+  ],
+  "unsupported_focus_value": null,
+  "unsupported_sample_policy": "same stratified seeded random IDs across all controlled methods",
+  "no_source_answer_rewrites": true,
+  "no_zero_scores_for_unsupported": true,
+  "infrastructure_or_timeout_policy": "bounded retry and separate status; never interpreted as source invalidity",
+  "final_training_eligibility_requires": [
+    "complete_native_contract_audit",
+    "exact_length_policy",
+    "global_group_split_freeze"
+  ],
+  "native_scal_causal_order_policy": "record unsupported explicitly; never reorder input or substitute query silently",
+  "baseline_specific_support_policy_frozen": true,
+  "annotation_requirement": "Independent original-image annotations; model triage and injected sentinels are not human original-object ground truth",
+  "rules_version": "20261030-controlled-native-support-v1",
+  "details": "/storage/zjs/code/selection_v2/support_policy_20261030.json",
+  "final_support_ids_frozen": false
+}

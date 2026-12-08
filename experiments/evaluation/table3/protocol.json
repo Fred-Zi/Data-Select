@@ -1,0 +1,67 @@
+{
+  "models": {
+    "focus_top": "/storage/zjs/res/selection_v2/evaluation/legacy_holdout_20261106/models/vinci_focus_top_mid17_20_seed42_final",
+    "focus_bottom": "/storage/zjs/res/selection_v2/evaluation/legacy_holdout_20261106/models/vinci_focus_bottom_mid17_20_seed42_final",
+    "random": "/storage/zjs/res/selection_v2/evaluation/legacy_holdout_20261106/models/vinci_random10_seed42_final",
+    "official_full_sft": "/storage/zjs/modelhub/VinciCoder-8B-SFT"
+  },
+  "full_sft": {
+    "repo": "DocTron-Hub/VinciCoder-8B-SFT",
+    "revision": "589af3a310e4f24b1df736d8263e90dceea4bb5a",
+    "shards": {
+      "model-00001-of-00004.safetensors": "69bc03649f8c7c46a0cc5a9cade8d8326ce07bd9997d37606214632570da58a1",
+      "model-00002-of-00004.safetensors": "28945fecdf76155e11559038cb4e7406a5e611d0f0f51086f8a25305809d1cc1",
+      "model-00003-of-00004.safetensors": "e4b90b80cf0c7dcbfbe464068dfe2f209bae7ece5a0e261a571f6f048bc02945",
+      "model-00004-of-00004.safetensors": "281a78fca0319d26e8202f1d0a6a3bec7cfe6912ecff92dfe6f48c1734fce9dc"
+    }
+  },
+  "inputs": {
+    "chart600": {
+      "n": 600,
+      "sha256": "317d34a89ab3f665ff357312d9aaf0e8cc294c1a22231ad0dac24f47462adc1f"
+    },
+    "chart1800": {
+      "n": 1800,
+      "sha256": "3520b4f3bb42f6bdeccd58a92decd51c653b8e2880e327b1a01180ffabc37bd3"
+    },
+    "web": {
+      "n": 484,
+      "sha256": "0db8ffdbda521e45ec7656d2e9e0a0cfc835f2e317cded430a99bac14b378304"
+    },
+    "plot": {
+      "n": 100,
+      "sha256": "78abe19fdeb59780ff2b51ef0a3574f81222cf0407a846b2d35aca05caf252af"
+    },
+    "chem": {
+      "n": 128,
+      "sha256": "216081dd082329e5bb0261310a31badc6264c71b17fca1231382b4dc3e8a14ac"
+    },
+    "svg": {
+      "n": 1000,
+      "sha256": "842c3135c6e1f9f74d5a2179d4a75149f3d76d8aeeae14bb0cecdeb7699232d9"
+    }
+  },
+  "code_sha256": {
+    "svg_weights.py": "d102a4f4b783346e21925933ba3940e9e9c3c2fdf2a9d97f657523fe27e87ec3",
+    "run.py": "bc2b1e746c7324872e094e2286a27f113a5ae54234e47c6100350a49ce521c69",
+    "svg_inputs.py": "23f14a33a469cf462d720fa6d6b3b138921faf5fe2856a8754e46482f9e8fa13",
+    "score.py": "8aef9cd9fedc33ce8b659561d4830c112d2b726c6d3cebe0a3f2560ab9d2bcc5",
+    "report.py": "ee5728e0c51c564a1eec526ed5920b85cc53189601597eb8769e3d31486cf7ea",
+    "svg_score.py": "6dd6e2f512698f8e5d5d7c229e36a5797889de80602f1d36a1e75e428fa67868",
+    "queue_scores.py": "325001332a2e8144c73b745397a4d99841e9c64a7d9ab48b5f3ea9b755029bc4",
+    "worker.py": "3b18777b11c77a27d76a0e4566a9a8cbf54f57b5506e6e3679526a767145752f"
+  },
+  "local_repo_revisions": {
+    "/storage/zjs/data/benchmarks/ChartMimic": "92ba5b97b908c607f630c3ffbb5043de9de62b76",
+    "/storage/zjs/data/benchmarks/Design2Code": "7a575e4c33f417c4be5c64072b8f5798de0d0f99"
+  },
+  "metrics_note": "ChartMimic High-L pending official external judge; no surrogate.",
+  "calibrations": {
+    "chart": "{'execution': 1, 'text': 1.0, 'layout': 1.0, 'type': 1.0, 'color': 1.0}",
+    "plot": "{'render': 1, 'ems': 1.0}",
+    "web": "{'block': 1.0, 'text': 1.0, 'position': 1.0, 'color': 1.0, 'clip': 1.000000238418579}",
+    "chem": "{'valid_smiles': 1, 'python_and_valid': 1, 'tanimoto': 1.0}",
+    "svg_render": "{'render': 1}"
+  },
+  "svg_calibration": "succeeded"
+}

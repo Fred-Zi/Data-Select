@@ -1,0 +1,26 @@
+{
+  "version": "20261030-controlled-native-support-v1",
+  "state": "rules_frozen_per_record_ids_pending_full_pool_render_and_scores",
+  "scope": "all controlled methods",
+  "strata": ["dataset", "task", "input_image_present", "common_focus_support", "native_scal_causal_support"],
+  "fraction": 0.1,
+  "quotas": "floor(0.1*N) per source; largest remainder allocation with sorted key tie-breaking; identical counts per stratum in every arm",
+  "ranking_ties": "sha256(seed42 + record_key), ascending",
+  "common_branch": {"conditions": ["no input image", "not every input image reliably mapped", "unverified input/reference pixel alignment", "unverified visible paint contract", "real task-level region acceptance pending or failed", "all/mid score missing or nonfinite after bounded infrastructure recovery", "unsupported task renderer"], "focus_value": null, "selection": "identical record IDs in every controlled method, ordered by sha256(common-branch-42:record_key)", "never_map_to_zero": true, "known_source_failures_vs_infrastructure": "keep distinct reason; infrastructure failure pauses support freeze, never silently becomes a source unsupported label"},
+  "native_scal_exception": {"condition": "focus-supported but no actual native user-text query causally follows input image", "message_reordering": false, "generation_header_substitution": false, "selection": "Random hash order in that separately quota-controlled stratum for ScalSelect-Controlled only; all methods retain equal counts in that stratum", "label": "ScalSelect-Controlled-native-causal-with-random-fallback", "disclosure": "report active ranked fraction and fallback counts; no claim native ScalSelect scores Janus image-last web rows", "sensitivity": "ranked-support-only comparison uses identical supported IDs; diagnostic, no extra first-round SFT"},
+  "methods": {
+    "Random": "seeded deterministic hash permutation",
+    "Code-Length": "final assistant supervised token count descending; no instruction/template length substitution",
+    "Perplexity": "frozen-base mean shifted next-token NLL over final assistant only; high first",
+    "PRISM-Controlled": "v5 corpus mean centering, normalized decoder0 visual output before deepstack injection; exact O(Nd) aggregate redundancy, low first; degenerate features explicit unsupported, shared random fallback in separate support stratum",
+    "ScalSelect-Controlled": "native causal user query visual selection; official center/std/L2 and 90% energy; exact Gram eigensolver; unsupported native order as specified above; approximate solver must receive approx label",
+    "Self-Filter-CLIP-Controlled": "formal CLIP branch, selector warmup cost separately reported; reset base before final SFT; unsupported/no-image shared common branch; adaptation implementation must pass validation before launch",
+    "DataTailor-Controlled": "native method only if task-level exact Ward/pairwise allocation fits; changed budgets explicitly controlled; ANN/KMeans/random-shard adaptations must be called approx; unavailable implementation stays pending",
+    "Visible-Focus-2x2": "identical all/mid-valid IDs; mid decoder12..24 inclusive; top/bottom directions; same per-layer float normalization and original visible-area definition"
+  },
+  "runtime_failures": "do not substitute selected IDs or change budgets in a single arm",
+  "final_support_ids_frozen": false,
+  "no_source_answer_rewrites": true,
+  "no_native_fidelity_claim_for_controlled_budgets_or_fallbacks": true,
+  "human_region_ground_truth_still_required": true
+}

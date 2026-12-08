@@ -1,0 +1,47 @@
+{
+  "version": "region_code_4090_v1",
+  "samples": "4 controlled images, 2 layout families; no benchmark aggregate",
+  "cases_sha256": "484fc8caeb98a2e4ead399c1977a96753e154270f3b77ed4f17047e56f032206",
+  "masks": {
+    "web-1": {
+      "Save": "19e7b6589364f8f4fa344344c4eada63e20f1554dc0ca492cdc5deb193952ff6",
+      "Cancel": "9213489258e43d316c7c61658fce0209c971205fcb5b87b61b3f0e2acbb1df79"
+    },
+    "web-2": {
+      "Save": "9213489258e43d316c7c61658fce0209c971205fcb5b87b61b3f0e2acbb1df79",
+      "Cancel": "19e7b6589364f8f4fa344344c4eada63e20f1554dc0ca492cdc5deb193952ff6"
+    },
+    "chart-1": {
+      "North": "5583832a2a65086a17d824d5a0bc6f4d643876e36b7fb8508cdac2ac09ac2cc3",
+      "South": "1fa81f78351e22c880f92fb1f363715eafc0bcb5091935e4ee14064043f210fb"
+    },
+    "chart-2": {
+      "North": "1fa81f78351e22c880f92fb1f363715eafc0bcb5091935e4ee14064043f210fb",
+      "South": "5583832a2a65086a17d824d5a0bc6f4d643876e36b7fb8508cdac2ac09ac2cc3"
+    }
+  },
+  "layers_0_based": [
+    17,
+    18,
+    19,
+    20
+  ],
+  "precision": "bf16/eager, mean heads; per-layer image conditional mass",
+  "decode": {
+    "free": "greedy cached online last query per emitted token",
+    "cap": 640,
+    "matched": "source-only teacher-forced next-token attention",
+    "reference_eos": "not appended"
+  },
+  "models": {
+    "pre": "Qwen3-VL-8B-Instruct",
+    "post": "vinci_random10_seed42_final/checkpoint-16612"
+  },
+  "score": "100 * (corresponding ROI fraction minus other fraction), also compare fixed ROI while writing its own vs other code",
+  "code_sha256": {
+    "prepare.py": "bb7ecee162208f50f4e7cb888a118f5d199630b69130337945a81e4479e08644",
+    "measure.py": "a7e60fca2dfa34aaf5aee6f51ef997bc5a82af7b8091ec7b9fdc8436f95464da",
+    "analyze.py": "6fd85eb7a64cff76d4cdeda36acc247d893115bebc609fa52c0273537406c098",
+    "report.py": "54420e26a8c81a0634238d68eaff3e863c75c70771cae40381498449b843aba1"
+  }
+}

@@ -1,0 +1,109 @@
+{
+  "version": "20261030-native-32k-final-response-v1",
+  "state": "frozen_rules_validation_status_in_separate_report",
+  "base_model": "/storage/zjs/modelhub/Qwen3-VL-8B-Instruct",
+  "identity": {
+    "metadata_and_tokenizer": "/storage/zjs/code/selection_v2/reference_lock.json",
+    "weights": "/storage/zjs/res/selection_v2/reports/model_weights.json"
+  },
+  "source_revisions": {
+    "janus": "85d0a762853d98ddeca92e2de64189063809c010",
+    "vinci": "974a038fb6f695e7a935112d4df430926fc468b3"
+  },
+  "training_split": "/storage/zjs/data/manifests/global_v2/frozen_20261030/split.sqlite",
+  "eligibility": {
+    "full_native_tokens_max": 32768,
+    "truncate": false,
+    "split_answers": false,
+    "overlength": "retain in original manifest; common exclusion from every arm before ranking",
+    "unexpected_encode_or_oom_failure": "abort and investigate; never substitute or skip a record",
+    "full_pool_denominator": "train AND training_eligible=1 in frozen split",
+    "fraction": 0.1,
+    "budget": "floor(0.1*N); integer maximum remainder quotas"
+  },
+  "image_processing": {
+    "min_pixels": 65536,
+    "max_pixels": 1048576,
+    "IMAGE_MIN_TOKEN_NUM": 64,
+    "IMAGE_MAX_TOKEN_NUM": 1024,
+    "template_max_pixels": null,
+    "double_resize": false,
+    "actual_grid_assertion": true
+  },
+  "sft": {
+    "tuner_type": "lora",
+    "lora_rank": 16,
+    "lora_alpha": 32,
+    "lora_dropout": 0.05,
+    "target_modules": "all-linear",
+    "freeze_vit": true,
+    "freeze_aligner": true,
+    "loss_scale": "last_round",
+    "history": "native message order and full prior context preserved; only final assistant answer supervised",
+    "dtype": "bf16",
+    "attn_impl": "sdpa",
+    "loss_implementation": "liger fused linear CE only; native attention, RoPE and norms",
+    "gradient_checkpointing": true,
+    "per_device_train_batch_size": 1,
+    "world_size": 1,
+    "gradient_accumulation_steps": 16,
+    "effective_batch": 16,
+    "num_train_epochs": 2,
+    "learning_rate": 0.0001,
+    "lr_scheduler_type": "cosine",
+    "warmup_ratio": 0.03,
+    "weight_decay": 0.1,
+    "optim": "adamw_torch_fused",
+    "adam_beta1": 0.9,
+    "adam_beta2": 0.95,
+    "max_grad_norm": 1.0,
+    "strict": true,
+    "truncation_strategy": "delete",
+    "strict_delete_means": "Swift maps to template raise; strict=True rethrows instead of refetching",
+    "packing": false,
+    "split_dataset_ratio": 0,
+    "group_by_length": false,
+    "dataloader_num_workers": 0,
+    "first_seed": 42,
+    "replication_seeds": [
+      2026,
+      3407
+    ],
+    "checkpoint_selection": "final complete epoch checkpoint; no test selection",
+    "checkpoint_resume": "only complete optimizer/scheduler/RNG states from same run",
+    "reset_base_between_arms": true
+  },
+  "hardware": {
+    "gpu": "RTX 4090 with at least 47 GiB physical VRAM, as calibrated; not 24GB variant",
+    "gpus_per_sft": 1,
+    "concurrent_gpu_cap": 6,
+    "never_share_other_users_busy_gpus": true,
+    "cpu_tasks_cuda_visible_devices": "",
+    "disk_reserve_gib": 100,
+    "calibration": [
+      "/storage/zjs/res/selection_v2/reports/training_pilot_16384_fused.json",
+      "/storage/zjs/res/selection_v2/reports/training_pilot_32768_fused.json"
+    ],
+    "calibration_limit": "synthetic one-update memory smoke, not formal model quality or multi-GPU calibration"
+  },
+  "evaluation": {
+    "decoding": "greedy, temperature 0",
+    "max_new_tokens": 32768,
+    "model_context_cap": 262144,
+    "over_context": "mark protocol unsupported before any arm, never per-arm clipping",
+    "fixed_denominator": true,
+    "model_failures_zero": true,
+    "infrastructure_failures": "bounded retry, then unresolved; no finalized incomplete score",
+    "gt_eligibility": "freeze per-benchmark GT eligibility before model comparisons; raw index is not proof GT renders",
+    "no_test_tuning": true
+  },
+  "launch_requires": [
+    "query_attention_verified",
+    "visibility_synthetic_verified",
+    "visibility_real_200_reviewed",
+    "global_split_frozen",
+    "training_protocol_frozen"
+  ],
+  "supports_and_subset_ids": "support rules frozen separately; final per-record branch IDs require full-pool rendering/scoring and independent region acceptance",
+  "automatic_formal_sft_launch": false
+}

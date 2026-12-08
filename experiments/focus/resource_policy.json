@@ -1,0 +1,10 @@
+{
+  "disk_reserve_gib": 20,
+  "max_gpus": 6,
+  "authority": "User explicitly requested starting experiments and training with20GB disk headroom",
+  "effective_date": "2026-11-01",
+  "never_share_busy_gpus": true,
+  "delete_other_task_files": false,
+  "allowed_training_fraction": 0.1,
+  "training_scope": "Janus and Vinci each select10% then LoRA SFT; full-data jobs withdrawn"
+}

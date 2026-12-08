@@ -1,0 +1,5 @@
+Model,direct_600 ChartMimic-direct-v2 Exec.Rate,direct_600 ChartMimic-direct-v2 Low-L,direct_600 ChartMimic-direct-v2 High-L†,UniSVG-ISVGEN Low-L,UniSVG-ISVGEN High-L,UniSVG-ISVGEN Score,Design2Code Low-L,Design2Code High-L,Image2Struct-plot Ren.Succ.,Image2Struct-plot EMS,ChemDraw Exec.Rate*,ChemDraw Tani.Sim.,direct_1800 ChartMimic-direct-v2 Exec.Rate,direct_1800 ChartMimic-direct-v2 Low-L,direct_1800 ChartMimic-direct-v2 High-L†
+Focus-top (L17–20),86.67,71.72,66.22,71.82,87.46,81.20,65.39,85.71,59.00,42.26,79.69,47.65,88.89,74.60,69.89
+Focus-bottom (L17–20),86.50,70.88,65.77,71.11,86.57,80.38,63.62,85.70,50.00,35.95,28.91,53.01,89.89,75.35,70.54
+Random,85.00,70.70,65.81,72.85,87.88,81.87,57.89,84.76,52.00,37.74,81.25,49.57,88.28,74.49,70.25
+VinciCoder-8B-SFT (official),87.00,71.14,68.28,83.85,94.19,90.05,70.36,85.93,72.00,52.09,89.06,58.84,88.94,74.35,72.31

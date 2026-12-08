@@ -1,0 +1,88 @@
+{
+  "version": "20261030-v5-native32k-observed-split",
+  "approved": true,
+  "scope": [
+    "P0",
+    "P1",
+    "P2",
+    "P3",
+    "P4"
+  ],
+  "max_gpus": 6,
+  "gpu_model": "RTX 4090",
+  "cpu_workers": 4,
+  "model": "/storage/zjs/modelhub/Qwen3-VL-8B-Instruct",
+  "python": "/storage/zjs/environ/conda-envs/ms-swift-env/bin/python",
+  "dataset_revisions": {
+    "vinci": "974a038fb6f695e7a935112d4df430926fc468b3",
+    "janus": "85d0a762853d98ddeca92e2de64189063809c010"
+  },
+  "fraction": 0.1,
+  "seeds": [
+    42,
+    2026,
+    3407
+  ],
+  "decoder_layers": 36,
+  "mid_layers": [
+    12,
+    24
+  ],
+  "focus_area": 0.1,
+  "query": "last_valid_complete_prefill_without_answer",
+  "attention_precision": "bf16_model_and_projections; float32_qk_logits_and_softmax",
+  "fixed_quotas": [
+    "task",
+    "modality",
+    "common_focus_support",
+    "native_scal_causal_support"
+  ],
+  "disk_reserve_gib": 20,
+  "quality_gates": {
+    "query_attention_verified": true,
+    "visibility_synthetic_verified": true,
+    "visibility_real_200_reviewed": false,
+    "global_split_frozen": true,
+    "training_protocol_frozen": true
+  },
+  "automatic_training_before_gates": false,
+  "visibility": {
+    "reference_version": "20261029-input-reference-v4-preflight-paint",
+    "input_mean_rgb_error_max": 0.01,
+    "no_input_resizing_to_force_alignment": true,
+    "raster_stability": {
+      "max_channel_delta": 16,
+      "mean_channel_delta_max": 0.002,
+      "changed_over_2_fraction_max": 0.0001
+    },
+    "edit_reference": "verified_input_code_only",
+    "scripts": "unverified_active_scripts_use_common_branch",
+    "assets": "placehold.co_cached_with_sha256; unresolved_visual_assets_use_common_branch",
+    "non_scorable_focus": null,
+    "source_training_code_modified": false
+  },
+  "image_processing": {
+    "max_pixels": 1048576,
+    "min_pixels": 65536,
+    "entrypoint": "processor.image_processor.size",
+    "actual_grid_assertion": true,
+    "legacy_max_pixels_kwarg_ignored": true,
+    "legacy_diagnostics_excluded_from_formal_results": true,
+    "training_contract": "qwen_vl_utils_single_resize_min64_max1024_tokens_v1",
+    "training_template_max_pixels": null,
+    "training_image_min_token_num": 64,
+    "training_image_max_token_num": 1024
+  },
+  "training": {
+    "protocol_file": "/storage/zjs/code/selection_v2/training_protocol_20261030.json",
+    "max_length": 32768,
+    "loss_scale": "last_round",
+    "template_max_pixels": null,
+    "baseline_support_policy": "/storage/zjs/code/selection_v2/support_policy_20261030.json"
+  },
+  "split": {
+    "manifest": "/storage/zjs/data/manifests/global_v2/frozen_20261030/manifest.json",
+    "scope": "exact image/code and conservative all-input pHash components; project identity unavailable"
+  },
+  "resource_policy": "resource_policy.json; user updated reserve20GiB on2026-11-01"
+}
