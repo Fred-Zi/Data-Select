@@ -1,0 +1,8 @@
+{
+  "mode": "one_epoch",
+  "coverage": "each selected visual record exactly once",
+  "global_shuffle_seed": 42,
+  "logical_batch": 16,
+  "last_batch": "actual remaining size; no dropped or repeated rows",
+  "source": "user confirmed full epoch"
+}
