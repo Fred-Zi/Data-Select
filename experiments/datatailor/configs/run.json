@@ -1,0 +1,42 @@
+{
+  "run": "DataTailor-Qwen-fixed-public-v1",
+  "revision": "0c351dd01ed87e9c1b53cbc748cba10e6187ff3b",
+  "seed": 42,
+  "gpu_count": 1,
+  "disk_reserve_gib": 0,
+  "pixel_budget": [
+    65536,
+    1048576
+  ],
+  "context": 32768,
+  "precision": "bf16",
+  "target": "language all-linear except lm_head",
+  "lora": {
+    "rank": 16,
+    "alpha": 32,
+    "dropout": 0.05
+  },
+  "optimizer": "AdamW",
+  "lr": 0.0001,
+  "weight_decay": 0,
+  "schedule": "cosine",
+  "warmup_fraction": 0.03,
+  "batch": 16,
+  "microbatch": 1,
+  "updates": {
+    "40": 3,
+    "1000": 10
+  },
+  "scales": [
+    40,
+    1000,
+    10000
+  ],
+  "dev_size": 32,
+  "paths": "relative to DT_ROOT",
+  "features": "last language decoder output before final norm, full Qwen sequence",
+  "selector": "native components, fixed zero distance and missing peer, capped largest remainders",
+  "holdout": "connected components of template/normalized code/any identical image across sources",
+  "gpu_attention": "sdpa",
+  "dev_selection": "seeded per-stratum connected component holdout; only if a training stratum remains"
+}
