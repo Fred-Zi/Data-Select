@@ -1,0 +1,29 @@
+{
+  "run": "public-combined-visual-self-filter-v1",
+  "sources": [
+    "QiushiSun/JanusCode-800K@85d0a762853d98ddeca92e2de64189063809c010",
+    "DocTron-Hub/VinciCoder-1.6M-SFT@974a038fb6f695e7a935112d4df430926fc468b3"
+  ],
+  "full_shards": true,
+  "model": "Qwen/Qwen3-VL-8B-Instruct@0c351dd01ed87e9c1b53cbc748cba10e6187ff3b",
+  "clip": "openai/clip-vit-large-patch14@32bd64288804d66eefd0ccbe215aa642df71cc41",
+  "disk_reserve_gib": 0,
+  "only_visual": true,
+  "no_image_fallback": false,
+  "preserve_native_order": true,
+  "context_limit": 32768,
+  "split": "deterministic source/task-text template family connected transitively by shared image and normalized final answer; choose 32 visual dev per source from small held-out groups using seed 42; freeze all split assignments before score fitting",
+  "dev_media": "Prefer cached representatives of components with at most 128 rows. If the cache is too sparse, choose the remaining dev records deterministically from all such rows and restore their pinned public images and conversations. If fewer than 32 rows exist at that cap, use the smallest component-size limit that provides 32 rows; report the limit for each source. Entire components stay held out.",
+  "training_row_duplicates": "retained except cross-partition exclusion of their complete group",
+  "anchors": "stable SHA256 of 42|anchor|record_key prefix with probability 1/128, step for caching raw media to choose ranker/dev only",
+  "ranker_seed": 42,
+  "ranker_samples": 256,
+  "ranker_per_source": 128,
+  "ranker_epochs": 3,
+  "ranker_updates": 48,
+  "batch": 16,
+  "selection": "one joint dynamic ranking and one global nearest-neighbor index; K=(N+5)//10 over entire eligible visual training pool; global cosine neighbor penalty gamma=1, k=10; stable key tie-break",
+  "final_sft": "one epoch over the complete mixed selected subset, BF16 language-only LoRA rank16 alpha32 dropout0.05, same original base reset, effective batch 16, final partial batch includes remaining distinct IDs",
+  "feature_dtype": "float32",
+  "block_rows": 256
+}

@@ -1,0 +1,1 @@
+{"highest":{"median_batch_s":0.7329315594397485,"rows":64},"high":{"median_batch_s":0.20443981001153588,"rows":64},"max_abs":0.0002578049898147583,"mean_abs":1.5762398106744513e-05,"max_cosine_drift":2.980232238769531e-07,"chosen":"high"}
