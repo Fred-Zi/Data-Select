@@ -1,0 +1,83 @@
+{
+  "positive_label": 1,
+  "scope": "Each row identifies an included sample in the named selection. Per-experiment pool membership is required to assign negative labels.",
+  "columns": [
+    "source",
+    "shard",
+    "row_index",
+    "record_key"
+  ],
+  "row_index_base": 0,
+  "order": "Input manifest line order, independently for each file.",
+  "sources": {
+    "janus": {
+      "repo": "QiushiSun/JanusCode-800K",
+      "revision": "85d0a762853d98ddeca92e2de64189063809c010"
+    },
+    "vinci": {
+      "repo": "DocTron-Hub/VinciCoder-1.6M-SFT",
+      "revision": "974a038fb6f695e7a935112d4df430926fc468b3"
+    }
+  },
+  "files": {
+    "coincide.tsv.gz": {
+      "input_manifest": "coincide_autodl/remote/selected_ids/ids.jsonl.gz",
+      "input_sha256": "7f185a09ce041c92ac9bbe49d0e24a0bad1223c7361710d0a6a4aef98207a1e9",
+      "sha256": "29bb1ba2968acc73879ab841145d8df7c71967ec78b30ab8558234e8c0377417",
+      "ordered_record_keys_sha256": "23045e77e9028fae3205e9f92fce70bebd256f9a1634ab241ce29f0c8790be66",
+      "eligible_pool": 1977834,
+      "selected": 197783,
+      "selected_by_source": {
+        "vinci": 138910,
+        "janus": 58873
+      }
+    },
+    "datatailor.tsv.gz": {
+      "input_manifest": "datatailor_autodl/local4090/production/selected_ids/visual-10pct.jsonl.gz",
+      "input_sha256": "f3d91be4db164a40c9baa729836d2c5fae4d400eaaeb7644e418d847e3770464",
+      "sha256": "f5b182af7e1fb985ae282954fcea62cacdeca23f326a1cbda45e6840fb11308b",
+      "ordered_record_keys_sha256": "a2c766afee20046e831a5d713e1bc83ad809b987aa82f45fdc41a07dd7fa9ef3",
+      "eligible_pool": 1926039,
+      "selected": 192604,
+      "selected_by_source": {
+        "janus": 47207,
+        "vinci": 145397
+      }
+    },
+    "self-filter.tsv.gz": {
+      "input_manifest": "self_filter_autodl/combined/selected_ids/ordered.jsonl.gz",
+      "input_sha256": "a084c6a9cd3eba84d76f005b0636e67dfc19bdb7ebaf8d7bcae9138539439f0a",
+      "sha256": "10fada5f7eefed88e7eee78b64b21d6e0545bdb5f2935dd094dc4bd078a347e0",
+      "ordered_record_keys_sha256": "1705eb5be1e48bbf691030d13ab3479f031420fb761df0c72f07cfc2610a4cf3",
+      "eligible_pool": 1977834,
+      "selected": 197783,
+      "selected_by_source": {
+        "janus": 59738,
+        "vinci": 138045
+      }
+    },
+    "scalselect-janus.tsv.gz": {
+      "input_manifest": "scalselect_autodl_results/full/selected_ids/janus.jsonl",
+      "input_sha256": "530bfeba05f562134317cac4bcbdc8c8ad0a1c11a6bae4e21f38dd19d189a5cd",
+      "sha256": "e8b79cde71eb5572bbc85f85d2de7910e7de01d26abc7568fdd446079ee9a908",
+      "ordered_record_keys_sha256": "ba001f020007f3358f94b7a53dee83e1fcfb00b28d316ec44de1f7ec087148f2",
+      "eligible_pool": 442919,
+      "selected": 44292,
+      "selected_by_source": {
+        "janus": 44292
+      }
+    },
+    "scalselect-vinci.tsv.gz": {
+      "input_manifest": "scalselect_autodl_results/full/selected_ids/vinci.jsonl",
+      "input_sha256": "84687be0f28a2da2b7908cb8c0ad82274e1bd53566a1452669f4864aeac2a819",
+      "sha256": "95e4aa5841a42c1626a89085e0069da9882c9b5d3959bd54a122ff5e264178bd",
+      "ordered_record_keys_sha256": "920e4e4a99af491660266706dd2714d2f33e6f918c0c7301e92b6a79feb23d37",
+      "eligible_pool": 1380096,
+      "selected": 138010,
+      "selected_by_source": {
+        "vinci": 138010
+      }
+    }
+  },
+  "validation": "All exported record keys recomputed from [repo, revision, shard, zero-based row] match the original manifest. Per-file uniqueness, row-index bounds, selected counts and exported key order were verified."
+}

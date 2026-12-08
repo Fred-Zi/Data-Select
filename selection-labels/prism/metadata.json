@@ -1,0 +1,91 @@
+{
+  "method": "PRISM v5",
+  "selection_label": "selected=1 for membership in the named frozen training subset",
+  "row_index_base": 0,
+  "selection_rank_base": 1,
+  "ordering": [
+    "redundancy ascending",
+    "record_key ascending"
+  ],
+  "record_key_formula": "sha256(UTF8(source + \"@\" + revision + \":\" + shard + \":\" + str(row_index)))",
+  "frozen_index_sha256": "932af3aa4e803213ccdb67e2c721fd9710607efe73f2bb87c8ec6241d6eb9145",
+  "input_lock_sha256": "93a197330fd358acde3ed014d37e43b26d46b0eb20ab04c039c78cb33ae8aa47",
+  "datasets": {
+    "JanusCode": {
+      "repo": "QiushiSun/JanusCode-800K",
+      "revision": "85d0a762853d98ddeca92e2de64189063809c010",
+      "eligible_training_pool": 260924,
+      "pool": "eligible frozen train; image_count > 0",
+      "ranking_sha256": "7e77a01e8f51cde02a2c8db1143d58f882c0fb5c5ba0a04cb02f1789664ab90c"
+    },
+    "VinciCoder": {
+      "repo": "DocTron-Hub/VinciCoder-1.6M-SFT",
+      "revision": "974a038fb6f695e7a935112d4df430926fc468b3",
+      "eligible_training_pool": 1368230,
+      "pool": "eligible frozen train",
+      "ranking_sha256": "d5a6da8a52d37ca1a775c94afdde19434a86c0de6d9d312f0a39405406dcab44"
+    }
+  },
+  "files": [
+    {
+      "file": "JanusCode-top10.tsv.gz",
+      "source": "JanusCode",
+      "ratio_percent": 10,
+      "count": 26092,
+      "sha256": "bbb050c84e24c329cc44e6d9a14618deb0a74f3efb86b563c6cd68f3e9df53f0",
+      "ordered_keys_sha256": "1504578622715ff96bdf253d136a76265c94f3117fabea09f2c1e0efd5ce063f",
+      "original_manifest": "prism_top20_20261206/selected_ids/fullscale/prism_visual_top10/JanusCode.json",
+      "original_manifest_sha256": "ff303757f91bfc491e012d1eabf0cbc3877210fb57c98fe492d0d2653ccabae3"
+    },
+    {
+      "file": "JanusCode-top20.tsv.gz",
+      "source": "JanusCode",
+      "ratio_percent": 20,
+      "count": 52185,
+      "sha256": "1fc92ef081ee3f8a225746c07506afa0a171cda7509c892ff491eff7e361c1eb",
+      "ordered_keys_sha256": "7b4eac33699d080e8df9fde44e61dcb4719e2a71d45bcdc6e032e6c4ebe6e03a",
+      "original_manifest": "prism_top20_20261206/selected_ids/fullscale/prism_top20/JanusCode.json",
+      "original_manifest_sha256": "6125d3004d5646cdbfbad0eae6917e5ef2ebdf3e9434404c2c6ce087ee02e816"
+    },
+    {
+      "file": "JanusCode-top30.tsv.gz",
+      "source": "JanusCode",
+      "ratio_percent": 30,
+      "count": 78277,
+      "sha256": "3ef7af40776ac3ea0b299b0ea1aa3f1f8570b06d3c68947a584873e37349c4c2",
+      "ordered_keys_sha256": "bea33e6f0c0dff6c119ddaaf7135798779868c279608d1b0ce9d3f52364f3465",
+      "original_manifest": "prism_top30_20261206/selection/JanusCode.ids",
+      "original_manifest_sha256": "bea33e6f0c0dff6c119ddaaf7135798779868c279608d1b0ce9d3f52364f3465"
+    },
+    {
+      "file": "VinciCoder-top10.tsv.gz",
+      "source": "VinciCoder",
+      "ratio_percent": 10,
+      "count": 136823,
+      "sha256": "a527fbc9a7f39bf7ca0cb4721e7982a9bfa652c5b527a97d4331b91cf374f3c0",
+      "ordered_keys_sha256": "88168dbd9d1e42060158b38fd71c4a655691f0fd0e843e2bdac0575153f9c1a7",
+      "original_manifest": "prism_top20_20261206/selected_ids/fullscale/prism_top10/VinciCoder.json",
+      "original_manifest_sha256": "68db1d405d902fba5336276824be75fc70de5d79e38e2c843de15ab847989ed5"
+    },
+    {
+      "file": "VinciCoder-top20.tsv.gz",
+      "source": "VinciCoder",
+      "ratio_percent": 20,
+      "count": 273646,
+      "sha256": "7f8c20f05de01a1fd3e73f87232b581c22d6eb340b6942dbebd7cc6214a59b22",
+      "ordered_keys_sha256": "058a16cd501fc28b2ebad90ae918b0f91080c720e2317bb47a1cfe00f73e39a3",
+      "original_manifest": "prism_top20_20261206/selected_ids/fullscale/prism_top20/VinciCoder.json",
+      "original_manifest_sha256": "4b0336ea102902db7333267fdc74e8a704db8a5c07cc6a8d89e20e0c05f6ecd4"
+    },
+    {
+      "file": "VinciCoder-top30.tsv.gz",
+      "source": "VinciCoder",
+      "ratio_percent": 30,
+      "count": 410469,
+      "sha256": "285b611720c0e84ea47443365cd04b5256358d58db2afef40851725ba08f5bd5",
+      "ordered_keys_sha256": "4d927fdb659a280ba947b9142db8917629c4e01214e37a107041caa3a3db4b8c",
+      "original_manifest": "prism_top30_20261206/selection/VinciCoder.ids",
+      "original_manifest_sha256": "4d927fdb659a280ba947b9142db8917629c4e01214e37a107041caa3a3db4b8c"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.venv/
+.venv-*/
+work/
+runs/
+.cache/
+selection-labels.zip
+*.bundle

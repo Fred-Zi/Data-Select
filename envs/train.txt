@@ -1,0 +1,13 @@
+# Python 3.12 on Linux. The reference machine used the CUDA 13.0 PyTorch build.
+-r prepare.txt
+ms-swift==4.4.2
+torch==2.11.0
+torchvision==0.26.0
+transformers==5.12.1
+datasets==4.8.4
+qwen-vl-utils==0.0.14
+accelerate==1.14.0
+peft==0.19.1
+trl==0.29.1
+modelscope==1.38.1
+decord==0.6.0
