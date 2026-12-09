@@ -77,7 +77,7 @@ CUDA_VISIBLE_DEVICES=0,1,2,3 NPROC_PER_NODE=4 python scripts/train_prism40.py \
 
 脚本只检查选中的来源。其准备目录为空或尚未创建时，从本地分片提取入选样本。有完整子目录时，校验并直接复用。例如选 `both` 且只准备好了 VinciCoder，可以把 `--raw-dir` 直接指向 JanusCode 原始数据集。脚本先用现成的 VinciCoder 训练，再准备并训练 JanusCode。两套原始数据分别位于不同磁盘时，将示例中的 `--raw-dir "$RAW_DIR"` 换成 `--raw-dir /disk1/VinciCoder-1.6M-SFT --raw-dir /disk2/JanusCode-800K`。本地分片须保留标签所用固定版本的相对路径和行顺序。
 
-所选子集都已准备好时，可以省略 `--raw-dir`，仅传 `--prepared-dir` 以只读方式复用。例如单训 JanusCode，只需准备目录下的 `JanusCode/`。加 `--print-command` 可先预览。指定本地原始分片后，数据准备只读本地文件。如果基座模型也已下载，在命令末尾加 `--model-dir /path/to/Qwen3-VL-8B-Instruct --local-only` 即可完全离线。
+所选子集都已准备好时，可以省略 `--raw-dir`，仅传 `--prepared-dir` 以只读方式复用。例如单训 JanusCode，只需准备目录下的 `JanusCode/`。加 `--print-command` 可先预览。指定的原始目录不存在时，准备脚本会检查 Hub 缓存，并下载缺少的分片。可用 `--cache-dir` 指定缓存位置。如果基座模型也已下载，在命令末尾加 `--model-dir /path/to/Qwen3-VL-8B-Instruct --local-only` 即可完全离线。
 
 **有效 batch = 训练进程数 × 每卡 batch size × 梯度累积步数。** 上例为 4 × 8 × 2 = 64。想在四卡上保持历史的有效 batch 16，可设置 `--batch-size 2 --grad-accum 2`。两个参数均为正整数。`--batch-size` 默认为 1。省略 `--grad-accum` 时，脚本取 `max(1, 16 // (进程数 × 每卡 batch size))`，其中 `//` 为向下取整。
 

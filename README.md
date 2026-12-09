@@ -53,7 +53,7 @@ python scripts/prepare_subset.py \
 
 准备结束后，将 `work/prepared/janus-top40` 传给训练命令的 `--data-dir`。数据目录包含 `train.jsonl`、`images/` 和 `prepared.json`。准备记录保存标签和训练文件的 SHA-256、样本数与来源版本。图片在 JSONL 中使用绝对路径，复用时应保持图片路径可访问。
 
-省略 `--raw-dir` 会从固定版本的 Hugging Face 数据集读取所需分片，可用 `--cache-dir DIR --local-only` 复用已下载的 Hub 缓存。小试可在准备命令加 `--limit 2`，并为小试选择单独的数据和训练输出目录。单个入选样本也可能需要下载整个原始分片。
+省略 `--raw-dir` 或指定的目录不存在时，脚本会从 Hugging Face 缓存读取固定版本的分片，自动下载缓存中缺少的部分。用 `--cache-dir DIR` 指向已有的 Hub 缓存，加 `--local-only` 可完全离线。多次传入 `--raw-dir` 时，已存在的目录优先；如果所有目录都存在，缺少分片会报告具体文件名。小试可在准备命令加 `--limit 2`，并为小试选择单独的数据和训练输出目录。单个入选样本也可能需要下载整个原始分片。
 
 ## 复现 PRISM Top 40% 实验
 

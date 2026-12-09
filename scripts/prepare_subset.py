@@ -5,6 +5,7 @@ import csv
 import gzip
 import hashlib
 import json
+import os
 import re
 import sqlite3
 import sys
@@ -104,7 +105,7 @@ def selected_rows(parquet, wanted):
         raise ValueError(f"Requested row {item[0]} exceeds shard length {start}")
 
 
-def local_shard(raw_dirs, info, shard):
+def local_shard(raw_dirs, info, shard, *, missing_ok=False):
     repo = info["repo"]
     revision = info["revision"]
     repo_name = repo.split("/")[1]
@@ -140,6 +141,8 @@ def local_shard(raw_dirs, info, shard):
         stat = path.stat()
         matches[(stat.st_dev, stat.st_ino)] = path
     if not matches:
+        if missing_ok:
+            return None
         arrow = next((root for root in roots if (root / "train/state.json").is_file()
                       or (root / "state.json").is_file()), None)
         hint = f" Detected a save_to_disk Arrow dataset at {arrow}." if arrow else ""
@@ -151,7 +154,7 @@ def local_shard(raw_dirs, info, shard):
     return next(iter(matches.values()))
 
 
-def materialize(db, sources, stage, dest, cache_dir, local_only, raw_dirs):
+def materialize(db, sources, stage, dest, cache_dir, local_only, raw_dirs, *, missing_ok=False):
     import pyarrow.parquet as pq
     from row_adapter import to_swift
 
@@ -159,18 +162,20 @@ def materialize(db, sources, stage, dest, cache_dir, local_only, raw_dirs):
     image_dir = stage / "images"
     image_dir.mkdir()
     groups = db.execute("SELECT source, shard, count(*) FROM labels GROUP BY source, shard").fetchall()
+    paths = {}
     if raw_dirs:
-        paths = {(source, shard): local_shard(raw_dirs, sources[source], shard) for source, shard, _ in groups}
-    else:
-        from huggingface_hub import hf_hub_download
+        paths = {(source, shard): local_shard(raw_dirs, sources[source], shard, missing_ok=missing_ok)
+                 for source, shard, _ in groups}
 
     shard_counts = []
     for source, shard, count in groups:
         info = sources[source]
-        if raw_dirs:
-            path = paths[source, shard]
+        path = paths.get((source, shard))
+        if path is not None:
             print(f"Reading local Parquet: {path} ({count} selected)", file=sys.stderr, flush=True)
         else:
+            from huggingface_hub import hf_hub_download
+
             print(f"{info['repo']} {shard} ({count} selected)", file=sys.stderr, flush=True)
             path = hf_hub_download(repo_id=info["repo"], repo_type="dataset", revision=info["revision"],
                                    filename=shard, cache_dir=cache_dir, local_files_only=local_only)
@@ -192,7 +197,22 @@ def materialize(db, sources, stage, dest, cache_dir, local_only, raw_dirs):
 def prepare(labels, dest, limit=None, cache_dir=None, local_only=False, raw_dirs=()):
     labels = labels.resolve(strict=True)
     dest = dest.absolute()
-    raw_dirs = [path.absolute() for path in raw_dirs]
+    local_dirs = []
+    missing_dirs = []
+    for raw in raw_dirs:
+        if not raw:
+            continue
+        path = Path(raw).expanduser().absolute()
+        if path.is_dir():
+            local_dirs.append(path)
+        elif path.exists():
+            raise NotADirectoryError(f"--raw-dir expects a directory: {path}")
+        else:
+            missing_dirs.append(path)
+    if missing_dirs:
+        fallback = "the offline Hub cache" if local_only else "the Hub cache, downloading missing shards"
+        print(f"Missing --raw-dir: {', '.join(map(str, missing_dirs))}. "
+              f"For shards unavailable locally, using {fallback}.", file=sys.stderr, flush=True)
     if dest.is_symlink() or (dest.exists() and (not dest.is_dir() or any(dest.iterdir()))):
         raise FileExistsError(f"Expected a new or empty output directory: {dest}. Reuse its train.jsonl if prepared.")
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -205,7 +225,8 @@ def prepare(labels, dest, limit=None, cache_dir=None, local_only=False, raw_dirs
         with closing(sqlite3.connect(Path(temp) / "order.sqlite")) as db:
             db.execute("PRAGMA journal_mode=OFF")
             count, full_count = index_labels(db, labels, entry, sources, limit)
-            shards = materialize(db, sources, stage, dest, cache_dir, local_only, raw_dirs)
+            shards = materialize(db, sources, stage, dest, cache_dir, local_only, local_dirs,
+                                 missing_ok=bool(missing_dirs))
             with (stage / "train.jsonl").open("w", encoding="utf-8") as stream:
                 written = 0
                 for written, (position, line) in enumerate(
@@ -227,12 +248,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--labels", required=True, type=Path, help="One .tsv.gz from the selection-labels bundle")
     parser.add_argument("--output-dir", required=True, type=Path, help="New or empty directory for train.jsonl and images")
-    parser.add_argument("--raw-dir", type=Path, action="append", default=[], metavar="PATH",
-                        help="Read original Parquet shards locally from this dataset directory or its parent (repeatable)")
+    parser.add_argument("--raw-dir", action="append", default=[], metavar="PATH",
+                        help="Local Parquet directory or parent (repeatable). If a directory is missing, "
+                             "use the Hub cache for unavailable shards and download them unless --local-only.")
     parser.add_argument("--cache-dir", type=Path, help="Hugging Face Hub cache directory")
     parser.add_argument("--limit", type=int, help="Prepare only the first N selection entries (smoke run)")
     parser.add_argument("--local-only", action="store_true", help="Read pinned files from the Hub cache offline")
     args = parser.parse_args()
+    if args.local_only:
+        os.environ["HF_HUB_OFFLINE"] = "1"
     prepare(args.labels, args.output_dir, args.limit, args.cache_dir, args.local_only, args.raw_dir)
 
 
