@@ -1,22 +1,20 @@
 # Data-Select
 
-用已有选样结果训练 Qwen3-VL。选一份标签清单，脚本就会从固定版本的 JanusCode 或 VinciCoder 下载涉及的 Parquet 分片，按清单顺序还原图文或纯文本对话，并启动语言侧 LoRA SFT。仓库随代码提供 17 份压缩标签，训练样本和权重由使用者下载。
+用已有选样结果训练 Qwen3-VL。准备脚本读取固定版本的 JanusCode 或 VinciCoder 原始数据，按标签清单还原图文或纯文本对话。训练脚本用这些样本启动语言侧 LoRA SFT。仓库随代码提供 17 份压缩标签，支持使用本地原始 Parquet 或从 Hugging Face 获取分片。
 
 ## PRISM Top 40%
 
-本分支已包含 VinciCoder 547,292 条和视觉 JanusCode 104,370 条入选标签。从固定 Qwen3-VL 基座开始，先训练 VinciCoder 一轮，再用该轮末的 LoRA 训练 JanusCode 一轮。若之前用 `--work-dir work/prism40` 准备好了两个来源，激活训练环境后可以用下面的命令复用数据。把 `DATA_DIR` 换成实际的准备目录，`WORK_DIR` 指向本次训练的新目录。单卡示例的有效 batch 为 2 × 8 = 16。
+本分支包含 VinciCoder 547,292 条和视觉 JanusCode 104,370 条入选标签。一次启动即可依次训练两个来源，每个来源一轮。把下面的 `/path/to/raw` 换成原始 Parquet 所在目录。四卡示例的有效 batch 为 4 × 8 × 2 = 64。
 
 ```bash
-BATCH_SIZE=2
-GRAD_ACCUM=8
-DATA_DIR="work/prism40/prepared"
-WORK_DIR="work/prism40-1gpu-b${BATCH_SIZE}-a${GRAD_ACCUM}"
-CUDA_VISIBLE_DEVICES=0 python scripts/train_prism40.py \
-  --data-dir "$DATA_DIR" --work-dir "$WORK_DIR" \
-  --batch-size "$BATCH_SIZE" --grad-accum "$GRAD_ACCUM"
+CUDA_VISIBLE_DEVICES=0,1,2,3 NPROC_PER_NODE=4 python scripts/train_prism40.py \
+  --raw-dir /path/to/raw \
+  --prepared-dir work/prism40-local-b2-a8/prepared \
+  --work-dir work/prism40-run2 \
+  --batch-size 8 --grad-accum 2
 ```
 
-`--data-dir`（别名 `--prepared-dir`）指向同时包含 `VinciCoder/` 和 `JanusCode/` 的根目录。脚本只读已经准备好的样本，跳过数据下载，把训练顺序文件和 checkpoint 写到 `--work-dir`。若有本地模型，可加 `--model-dir /path/to/Qwen3-VL-8B-Instruct`。首次从标签自动准备数据时，省略 `--data-dir` 即可。只准备数据、多卡设置和恢复命令见 [PRISM 40% 训练指南](experiments/prism/top40/README.md)。
+脚本逐个来源检查 `--prepared-dir`。例如其中已有完整的 `VinciCoder/`，只缺 `JanusCode/`，会直接复用 VinciCoder，只从原始 Parquet 提取 JanusCode 的入选样本。这时 `--raw-dir` 可以直接指向 JanusCode 原始目录。如果两份都要准备，传它们的共同父目录，或为两个原始目录各传一次 `--raw-dir`。训练顺序文件、日志和 checkpoint 写入 `--work-dir`。目录结构、离线训练和恢复命令见 [PRISM 40% 训练指南](experiments/prism/top40/README.md)。
 
 ## 从一份标签开始训练
 

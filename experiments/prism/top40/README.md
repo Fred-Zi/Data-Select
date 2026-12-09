@@ -20,43 +20,47 @@ source .venv/bin/activate
 python -m pip install -r envs/train.txt
 ```
 
-### 从准备好的数据启动
+### 用本地数据一次启动两个阶段
 
-如果上一次用了 `--work-dir work/prism40`，且两个来源均已准备完毕，可直接使用下面的命令。其他位置只需修改 `DATA_DIR`。每个来源的子目录应包含 `train.jsonl`、`prepared.json` 和 `images/`。JSONL 记录了图片的绝对路径，训练机需要能从原路径访问图片。
+把 `RAW_DIR` 换成原始 Parquet 的实际位置。下面的例子复用已有的准备目录，训练结果写到本次运行的 `work/prism40-run2`。
 
 ```bash
-BATCH_SIZE=2
-GRAD_ACCUM=8
-DATA_DIR="work/prism40/prepared"
-WORK_DIR="work/prism40-1gpu-b${BATCH_SIZE}-a${GRAD_ACCUM}"
+RAW_DIR="/path/to/raw"
+PREPARED_DIR="work/prism40-local-b2-a8/prepared"
+WORK_DIR="work/prism40-run2"
+BATCH_SIZE=8
+GRAD_ACCUM=2
 
-CUDA_VISIBLE_DEVICES=0 python scripts/train_prism40.py \
-  --data-dir "$DATA_DIR" --work-dir "$WORK_DIR" \
+CUDA_VISIBLE_DEVICES=0,1,2,3 NPROC_PER_NODE=4 python scripts/train_prism40.py \
+  --raw-dir "$RAW_DIR" --prepared-dir "$PREPARED_DIR" --work-dir "$WORK_DIR" \
   --batch-size "$BATCH_SIZE" --grad-accum "$GRAD_ACCUM"
 ```
 
-`--data-dir`（别名 `--prepared-dir`）只读取已准备好的 PRISM Top 40% 样本并校验其摘要，跳过数据分片下载。脚本把每阶段的训练顺序文件和校验记录写入 `$WORK_DIR/epochs/<来源>/`。模型默认仍使用固定的 Hub 快照。已有本地权重时，可在命令末尾加 `--model-dir /path/to/Qwen3-VL-8B-Instruct --local-only` 离线训练。加 `--print-command` 可先预览。
+| 目录 | 内容和用途 |
+|---|---|
+| `--raw-dir` | 已下载的原始 Parquet。两个数据集在同一目录下时，可传含 `VinciCoder-1.6M-SFT/` 和 `JanusCode-800K/` 的父目录。也支持子目录名 `VinciCoder/` 和 `JanusCode/`。 |
+| `--prepared-dir`（旧名 `--data-dir`） | 按来源保存选出的 Top 40%。每个已准备的子目录含 `train.jsonl`、`prepared.json` 和 `images/`。JSONL 记录了图片的绝对路径，复用时须保持原图片路径可访问。 |
+| `--work-dir` | 本次运行的训练顺序文件、训练日志和 checkpoint。不同 batch 设置可用各自的工作目录，共享同一个准备目录。 |
 
-**有效 batch = 训练进程数 × 每卡 batch size × 梯度累积步数。** 上例中的 `BATCH_SIZE=2` 表示每张卡一次处理 2 条样本，`GRAD_ACCUM=8` 表示累积 8 次再更新。显存紧张时可以改成 1 × 16。两个参数均为正整数。`--batch-size` 默认为 1。省略 `--grad-accum` 时，脚本取 `max(1, 16 // (进程数 × 每卡 batch size))`，其中 `//` 为向下取整。
+每个来源的准备目录为空或尚未创建时，脚本从本地分片提取该阶段的入选样本。有完整子目录时，校验并直接复用。例如只准备好了 VinciCoder，可以把 `--raw-dir` 直接指向 JanusCode 原始数据集。脚本先用现成的 VinciCoder 训练，再准备并训练 JanusCode。两套原始数据分别位于不同磁盘时，将示例中的 `--raw-dir "$RAW_DIR"` 换成 `--raw-dir /disk1/VinciCoder-1.6M-SFT --raw-dir /disk2/JanusCode-800K`。本地分片须保留标签所用固定版本的相对路径和行顺序。
+
+两份子集都已准备好时，可以省略 `--raw-dir`，仅传 `--prepared-dir` 以只读方式复用。加 `--print-command` 可先预览。指定本地原始分片后，数据准备只读本地文件。如果基座模型也已下载，在命令末尾加 `--model-dir /path/to/Qwen3-VL-8B-Instruct --local-only` 即可完全离线。
+
+**有效 batch = 训练进程数 × 每卡 batch size × 梯度累积步数。** 上例为 4 × 8 × 2 = 64。想在四卡上保持历史的有效 batch 16，可设置 `--batch-size 2 --grad-accum 2`。两个参数均为正整数。`--batch-size` 默认为 1。省略 `--grad-accum` 时，脚本取 `max(1, 16 // (进程数 × 每卡 batch size))`，其中 `//` 为向下取整。
 
 每阶段更新数等于入选数除以有效 batch 后向上取整。末批从本轮洗牌后的开头取样补齐。例如单卡取 `--batch-size 2 --grad-accum 16` 时，有效 batch 为 32，VinciCoder 和 JanusCode 各更新 17,103 和 3,262 次，每个来源仍训练一轮。
 
-### 首次从标签准备数据
+### 单独准备数据和使用 Hub 缓存
 
-若手头只有原始分片或标签，可以先单独运行准备脚本。选择容量充足的持久目录，命令依次准备两个来源。将 `CACHE_DIR` 指向已有的 Hugging Face Hub 缓存即可复用已下载的固定版本分片，缺少的分片会自动下载。全部已缓存时可在准备命令加 `--local-only`。准备结束后，将训练命令的 `DATA_DIR` 设为这里的目录。
+若只想准备数据，可以单独运行准备脚本。以下命令用本地 Parquet 准备 JanusCode，目标目录应为空或尚未创建。
 
 ```bash
-DATA_DIR="work/prepared/prism40"
-CACHE_DIR="${HF_HUB_CACHE:-${HF_HOME:-$HOME/.cache/huggingface}/hub}"
-python scripts/prepare_subset.py \
-  --labels selection-labels/prism/VinciCoder-top40.tsv.gz \
-  --output-dir "$DATA_DIR/VinciCoder" --cache-dir "$CACHE_DIR"
 python scripts/prepare_subset.py \
   --labels selection-labels/prism/JanusCode-top40.tsv.gz \
-  --output-dir "$DATA_DIR/JanusCode" --cache-dir "$CACHE_DIR"
+  --raw-dir "$RAW_DIR" --output-dir "$PREPARED_DIR/JanusCode"
 ```
 
-也可以在训练命令中省略 `--data-dir`。此时脚本沿用原流程，在 `$WORK_DIR/prepared/<来源>/` 中复用或自动准备数据，并在同一目录生成训练顺序文件。可用 `--cache-dir` 指定下载分片的 Hub 缓存。
+若只有标签，训练命令可以同时省略 `--raw-dir` 和 `--prepared-dir`。这会沿用原来的自动准备流程，结果写到 `$WORK_DIR/prepared/<来源>/`。可加 `--cache-dir /path/to/huggingface/hub` 指定 Hub 缓存，缺少的固定版本分片会从 Hub 下载。
 
 ### 多卡与小试
 
@@ -64,24 +68,28 @@ python scripts/prepare_subset.py \
 
 ```bash
 CUDA_VISIBLE_DEVICES=0,1 NPROC_PER_NODE=2 python scripts/train_prism40.py \
-  --data-dir "$DATA_DIR" --work-dir work/prism40-2gpu-b2-a4 --batch-size 2 --grad-accum 4
+  --raw-dir "$RAW_DIR" --prepared-dir "$PREPARED_DIR" \
+  --work-dir work/prism40-2gpu-b2-a4 --batch-size 2 --grad-accum 4
 ```
 
-**先做小试**可以使用每个来源的前 16 条，在单卡上以有效 batch 16 各更新一次。分片下载以整个 Parquet 文件为单位。小试和全量使用不同的工作目录。
+**先做小试**可以使用每个来源的前 16 条，在单卡上以有效 batch 16 各更新一次。原始路径需包含两个来源，小试使用独立的准备目录和工作目录。
 
 ```bash
 CUDA_VISIBLE_DEVICES=0 python scripts/train_prism40.py \
+  --raw-dir "$RAW_DIR" --prepared-dir work/prepared/prism40-first16 \
   --work-dir work/prism40-smoke --batch-size 1 --grad-accum 16 --limit 16
 ```
 
 ## 分阶段运行、恢复与产物
 
-如需分别安排两次作业，下面的单卡命令沿用上文定义的变量。两阶段使用相同的模型、卡数、每卡 batch size 和梯度累积步数。第二条命令会校验 VinciCoder 轮末 adapter，再开始 JanusCode。
+如需分别安排两次作业，下面的四卡命令沿用上文定义的变量。两阶段使用相同的模型、卡数、每卡 batch size 和梯度累积步数。第二条命令会校验 VinciCoder 轮末 adapter，再开始 JanusCode。
 
 ```bash
-CUDA_VISIBLE_DEVICES=0 python scripts/train_prism40.py --data-dir "$DATA_DIR" --work-dir "$WORK_DIR" \
+CUDA_VISIBLE_DEVICES=0,1,2,3 NPROC_PER_NODE=4 python scripts/train_prism40.py \
+  --raw-dir "$RAW_DIR" --prepared-dir "$PREPARED_DIR" --work-dir "$WORK_DIR" \
   --batch-size "$BATCH_SIZE" --grad-accum "$GRAD_ACCUM" --stage vinci
-CUDA_VISIBLE_DEVICES=0 python scripts/train_prism40.py --data-dir "$DATA_DIR" --work-dir "$WORK_DIR" \
+CUDA_VISIBLE_DEVICES=0,1,2,3 NPROC_PER_NODE=4 python scripts/train_prism40.py \
+  --raw-dir "$RAW_DIR" --prepared-dir "$PREPARED_DIR" --work-dir "$WORK_DIR" \
   --batch-size "$BATCH_SIZE" --grad-accum "$GRAD_ACCUM" --stage janus
 ```
 
@@ -91,7 +99,7 @@ CUDA_VISIBLE_DEVICES=0 python scripts/train_prism40.py --data-dir "$DATA_DIR" --
 
 | 工作目录内的文件 | 用途 |
 |---|---|
-| epochs/{VinciCoder,JanusCode}/epoch-seed42-b{B}.jsonl | 使用 `--data-dir` 时生成的训练顺序文件 |
+| epochs/{VinciCoder,JanusCode}/epoch-seed42-b{B}.jsonl | 使用 `--prepared-dir` 时生成的训练顺序文件 |
 | epochs/{VinciCoder,JanusCode}/epoch-seed42-b{B}.json | 对应 JSONL 的校验值、实际训练位置数和补齐数 |
 | runs/VinciCoder/checkpoint-{S}/ | 第一阶段轮末 adapter 和完整训练状态 |
 | runs/JanusCode/checkpoint-{S}/ | 全量 40% 实验最终 adapter 和完整训练状态 |

@@ -83,8 +83,51 @@ def checkpoint_step(path, world):
     return global_step if global_step == int(match[1]) else 0
 
 
+def subset_ready(directory):
+    if not directory.exists() and not directory.is_symlink():
+        return False
+    if directory.is_dir():
+        if not directory.is_symlink() and not any(directory.iterdir()):
+            return False
+        if (directory/'prepared.json').is_file() and (directory/'train.jsonl').is_file():
+            return True
+    raise ValueError(f'{directory}: incomplete prepared subset; expected prepared.json and train.jsonl. '
+                     'Use a new prepared directory or restore the missing files.')
+
+
+def ensure_subset(args, labels, directory):
+    if subset_ready(directory):
+        print(f'Using prepared data: {directory / "train.jsonl"}', flush=True)
+        return
+    if args.prepared_dir and not args.raw_dir:
+        raise ValueError(f'{directory}: missing prepared data; pass --raw-dir with the original dataset to prepare it')
+
+    cmd = [sys.executable, str(SCRIPTS/'prepare_subset.py'), '--labels', str(labels), '--output-dir', str(directory)]
+    for raw_dir in args.raw_dir:
+        cmd += ['--raw-dir', str(raw_dir)]
+    if args.limit is not None:
+        cmd += ['--limit', str(args.limit)]
+    if args.cache_dir:
+        cmd += ['--cache-dir', str(args.cache_dir)]
+    if args.local_only:
+        cmd += ['--local-only']
+    if args.print_command:
+        print(shlex.join(cmd), flush=True)
+        return
+
+    # Two experiments may populate the same prepared root from separate work dirs.
+    directory.parent.mkdir(parents=True, exist_ok=True)
+    with (directory.parent / f'.{directory.name}.prepare.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if subset_ready(directory):
+            print(f'Using prepared data: {directory / "train.jsonl"}', flush=True)
+            return
+        print(shlex.join(cmd), flush=True)
+        subprocess.run(cmd, check=True)
+
+
 def stage(args, source, parent, world, train=True):
-    prepared = (args.data_dir or args.work_dir / 'prepared') / source
+    prepared = (args.prepared_dir or args.work_dir / 'prepared') / source
     run = args.work_dir / 'runs' / source
     labels = LABELS / f'{source}-top40.tsv.gz'
     entry, _ = read_manifest(labels)
@@ -127,20 +170,8 @@ def stage(args, source, parent, world, train=True):
     if not train:
         return final
 
-    if args.data_dir:
-        print(f'Using prepared data: {prepared / "train.jsonl"}', flush=True)
-    elif args.print_command or not prepared.exists():
-        cmd = [sys.executable, str(SCRIPTS/'prepare_subset.py'), '--labels', str(labels), '--output-dir', str(prepared)]
-        if args.limit is not None:
-            cmd += ['--limit', str(count)]
-        if args.cache_dir:
-            cmd += ['--cache-dir', str(args.cache_dir)]
-        if args.local_only:
-            cmd += ['--local-only']
-        print(shlex.join(cmd), flush=True)
-        if not args.print_command:
-            subprocess.run(cmd, check=True)
-    epoch_dir = args.work_dir / 'epochs' / source if args.data_dir else prepared
+    ensure_subset(args, labels, prepared)
+    epoch_dir = args.work_dir / 'epochs' / source if args.prepared_dir else prepared
     epoch = epoch_dir / f'epoch-seed42-b{effective_batch}.jsonl'
     if not args.print_command:
         metadata = read_json(prepared/'prepared.json')
@@ -192,8 +223,12 @@ def stage(args, source, parent, world, train=True):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--work-dir', required=True, type=Path, help='Directory for training outputs and run state')
-    parser.add_argument('--data-dir', '--prepared-dir', type=Path,
-                        help='Read prepared VinciCoder/ and JanusCode/ subsets here. If omitted, prepare under WORK_DIR/prepared.')
+    parser.add_argument('--raw-dir', action='append', type=Path, default=[], metavar='PATH',
+                        help='Local original dataset directory or common parent. Repeat for separate locations. '
+                             'Used only to build missing subsets.')
+    parser.add_argument('--prepared-dir', '--data-dir', type=Path,
+                        help='Reuse prepared VinciCoder/ and JanusCode/ subsets here. With --raw-dir, '
+                             'build missing subsets here. Defaults to WORK_DIR/prepared.')
     parser.add_argument('--stage', choices=['all', 'vinci', 'janus'], default='all')
     parser.add_argument('--limit', type=int, help='Smoke test using the first N labels of each source')
     parser.add_argument('--batch-size', type=int, default=1, help='Samples per device per forward pass (default: 1)')
@@ -207,20 +242,21 @@ def main():
     parser.add_argument('--cpu', action='store_true', help='Test with a small local model on CPU')
     args = parser.parse_args()
     args.work_dir = args.work_dir.resolve()
-    if args.data_dir is not None:
-        args.data_dir = args.data_dir.resolve()
+    if args.prepared_dir is not None:
+        args.prepared_dir = args.prepared_dir.resolve()
         output_roots = [(args.work_dir / name).resolve() for name in ('epochs', 'runs')]
-        if args.work_dir.is_relative_to(args.data_dir) or any(
-                out.is_relative_to(args.data_dir) or args.data_dir.is_relative_to(out) for out in output_roots):
-            parser.error('choose separate directories for --data-dir and training outputs under --work-dir')
+        if args.work_dir.is_relative_to(args.prepared_dir) or any(
+                out.is_relative_to(args.prepared_dir) or args.prepared_dir.is_relative_to(out) for out in output_roots):
+            parser.error('choose separate directories for --prepared-dir and training outputs under --work-dir')
+    if args.prepared_dir and not args.raw_dir:
         sources = {'all': SOURCES, 'vinci': SOURCES[:1], 'janus': SOURCES[1:]}[args.stage]
         for source in sources:
             if not args.print_command and (args.work_dir / f'{source}.complete.json').is_file():
                 continue
             for filename in ('prepared.json', 'train.jsonl'):
-                expected = args.data_dir / source / filename
+                expected = args.prepared_dir / source / filename
                 if not expected.is_file():
-                    parser.error(f'--data-dir expects prepared PRISM Top40 subsets; missing {expected}')
+                    parser.error(f'missing {expected}; pass --raw-dir with the original dataset to prepare this source')
     if args.model_dir:
         args.model_dir = args.model_dir.resolve(strict=True)
     if args.local_only and not args.model_dir:
