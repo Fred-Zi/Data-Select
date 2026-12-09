@@ -9,7 +9,7 @@ Usage:
 
 Without --labels, --prepared-dir uses this branch's configs/default-selection.txt.
 Preparation: --cache-dir DIR, --local-only, --limit N (first N labels)
-Training:    --model-dir DIR, --epochs N, --learning-rate LR, --batch-size N,
+Training:    --model-dir DIR, --epochs 1, --learning-rate LR, --batch-size N,
              --grad-accum N, --max-length N, --max-steps N
              --init-adapter DIR starts with its trainable LoRA weights.
              --resume-from-checkpoint DIR resumes a checkpoint in this --output-dir.
@@ -17,13 +17,14 @@ Training:    --model-dir DIR, --epochs N, --learning-rate LR, --batch-size N,
              --cpu runs a CPU smoke test (use a small local test model).
              --print-command prints commands without preparing data or training.
 --local-only uses cached source shards and an explicit local --model-dir.
+Each SFT stage runs one epoch. --max-steps may shorten that epoch for a smoke test.
 Use a new --output-dir for each run. Use --dataset to reuse prepared training data.
 CUDA_VISIBLE_DEVICES and NPROC_PER_NODE control the GPU(s) and DDP process count.
 HELP
 }
 die() { echo "train_sft: $*" >&2; exit 2; }
 labels='' prepared='' dataset='' output='' cache='' model_dir=''
-limit='' steps='' epochs=2 lr=1e-4 batch=1 accum=16 length=32768
+limit='' steps='' epochs=1 lr=1e-4 batch=1 accum=16 length=32768
 local_only=false print_only=false cpu=false prism_epoch=false
 init_adapter='' resume=''
 while (($#)); do
@@ -48,6 +49,7 @@ while (($#)); do
     shift 2
 done
 
+[[ $epochs =~ ^0*1([.]0+)?$ ]] || die "each SFT stage uses exactly one epoch; use --epochs 1"
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 if [[ -z $labels && -z $dataset && -n $prepared ]]; then
     branch_default="$script_dir/../configs/default-selection.txt"
@@ -73,7 +75,7 @@ if [[ -n $init_adapter ]]; then
     init_adapter=$(realpath -- "$init_adapter")
     [[ -f $init_adapter/adapter_model.safetensors && -f $init_adapter/adapter_config.json ]] || die "incomplete --init-adapter"
 fi
-if [[ $prism_epoch == true && ( $epochs != 1 || -n $steps || -z $dataset ) ]]; then
+if [[ $prism_epoch == true && ( -n $steps || -z $dataset ) ]]; then
     die "--prism-epoch requires --epochs 1, an ordered --dataset, and epoch-based stopping"
 fi
 if [[ -n $model_dir ]]; then
@@ -117,7 +119,7 @@ train=("$python_bin" -m swift.cli.main sft
     --target_modules all-linear --freeze_vit true --freeze_aligner true
     --torch_dtype bfloat16 --bf16 true --attn_impl sdpa --gradient_checkpointing true
     --per_device_train_batch_size "$batch" --gradient_accumulation_steps "$accum"
-    --num_train_epochs "$epochs" --learning_rate "$lr" --max_length "$length"
+    --num_train_epochs 1 --learning_rate "$lr" --max_length "$length"
     --lr_scheduler_type cosine --warmup_ratio 0.03 --weight_decay "$weight_decay"
     --optim adamw_torch_fused --adam_beta1 0.9 --adam_beta2 "$beta2" --max_grad_norm 1
     --save_strategy steps --save_steps 500 --save_total_limit 2
@@ -130,7 +132,9 @@ fi
 [[ -z $init_adapter ]] || train+=(--adapters "$init_adapter")
 [[ -z $resume ]] || train+=(--resume_from_checkpoint "$resume")
 if [[ $cpu == true ]]; then export CUDA_VISIBLE_DEVICES=""; train+=(--use_cpu true); fi
-[[ -z $steps ]] || train+=(--max_steps "$steps")
+if [[ -n $steps ]]; then
+    train+=(--max_steps "$steps" --external_plugins "$script_dir/one_epoch_guard.py" --callbacks one_epoch_guard)
+fi
 if [[ $print_only == true ]]; then
     printf 'cd %q && ' "$(dirname -- "$dataset")"
     if [[ $cpu == true ]]; then printf "CUDA_VISIBLE_DEVICES='' "; fi
