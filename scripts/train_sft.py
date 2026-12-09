@@ -81,6 +81,8 @@ def model_options(args):
             model_type = config_type
     if model_type:
         options += ['--model_type', model_type]
+    if args.template:
+        options += ['--template', args.template]
     if adapter:
         adapter = adapter.expanduser().resolve()
         weights = ['adapter_model.safetensors', 'adapter_model.bin']
@@ -164,6 +166,7 @@ def main():
     models.add_argument('--model', help='Local base model, full checkpoint, LoRA checkpoint, or base model Hub ID')
     models.add_argument('--model-dir', help='Local model directory (compatible with previous launchers)')
     parser.add_argument('--model-type', help='Override the ms-swift model type if inference is ambiguous')
+    parser.add_argument('--template', help='Prompt template for models with multiple ms-swift templates')
     parser.add_argument('--init-adapter', type=Path, help='Start a new run with this LoRA on the specified base')
     parser.add_argument('--resume-from-checkpoint', type=Path, help='Continue the optimizer and step of the same run')
     parser.add_argument('--output-dir', type=Path, help='Fresh run directory (default: unique subdirectory of runs/)')

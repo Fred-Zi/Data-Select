@@ -34,6 +34,8 @@ CUDA_VISIBLE_DEVICES=0,1,2,3 NPROC_PER_NODE=4 bash scripts/train_sft.sh \
 | 现有 LoRA checkpoint | `--model /path/to/checkpoint-N`，按 adapter 配置加载对应基座和 LoRA 权重 |
 | LoRA 对应的基座已搬迁 | `--model /new/path/to/base --init-adapter /path/to/checkpoint-N` |
 
+使用其他 ms-swift 支持的模型时，图文数据须搭配能处理图片的模型。若模型架构或对话模板有多个候选，可用 `--model-type` 和 `--template` 显式指定。
+
 用以前的 LoRA 训练另一份数据时，把 `--data-dir` 换成新数据目录，`--model` 换成实际的 checkpoint，再选一个新的输出目录。这会用新优化器训练一轮。继续同一次中断的训练时，沿用原数据和 batch 设置，传入 `--resume-from-checkpoint "$OUTPUT_DIR/checkpoint-实际步数"`。脚本会复用原输出目录，并让训练器恢复 checkpoint 的权重、优化器、调度器和步数。
 
 通用 SFT 默认学习率为 1e-4、上下文上限 32,768、LoRA rank 16、alpha 32、单卡微批 1、梯度累积 16，仅监督最后一轮回答。各方法的历史训练设置保存在各自分支的 `experiments/`。
