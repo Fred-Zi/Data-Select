@@ -26,7 +26,7 @@ CUDA_VISIBLE_DEVICES=0,1 NPROC_PER_NODE=2 bash scripts/train_sft.sh \
   --batch-size 1 --grad-accum 8
 ```
 
-首次验证可加 `--limit 2 --max-steps 1 --grad-accum 1`，并为小试使用单独的目录。只想查看命令可加 `--print-command`。即使只取两条，也需要下载它们所在的整个分片；完整清单可能涉及大部分源数据。磁盘还需容纳解出的图片和准备期间的临时排序文件。
+小试的步数上限须在一轮以内。首次验证可加 `--limit 2 --max-steps 1 --grad-accum 1`，并为小试使用单独的目录。只想查看命令可加 `--print-command`。即使只取两条，也需要下载它们所在的整个分片；完整清单可能涉及大部分源数据。磁盘还需容纳解出的图片和准备期间的临时排序文件。
 
 ## 只准备数据或复用已有子集
 
@@ -39,7 +39,7 @@ bash scripts/train_sft.sh \
   --dataset work/prism-janus20/train.jsonl --output-dir runs/prism-janus20
 ```
 
-缓存命中固定 revision 时，准备步骤支持 `--local-only`。训练机只有本地权重时，给训练命令加 `--local-only --model-dir /path/to/Qwen3-VL-8B-Instruct`。模型的默认下载版本为 `0c351dd01ed87e9c1b53cbc748cba10e6187ff3b`。训练默认 2 epochs、学习率 1e-4、上下文上限 32,768、LoRA rank 16、alpha 32、单卡微批 1、梯度累积 16，仅监督最后一轮回答。各方法的历史训练设置在其分支的 experiments/ 中；跨方法共用这套 SFT 默认值时应记录为一次新运行。
+缓存命中固定 revision 时，准备步骤支持 `--local-only`。训练机只有本地权重时，给训练命令加 `--local-only --model-dir /path/to/Qwen3-VL-8B-Instruct`。模型的默认下载版本为 `0c351dd01ed87e9c1b53cbc748cba10e6187ff3b`。所有主实验和 baseline 的正式 SFT 都固定为每份训练集 1 个 epoch。混合两种来源的清单整体训练一轮；顺序训练时，每阶段对该阶段的数据训练一轮。通用入口的默认学习率为 1e-4、上下文上限 32,768、LoRA rank 16、alpha 32、单卡微批 1、梯度累积 16，仅监督最后一轮回答。各方法的历史训练设置在其分支的 experiments/ 中；跨方法共用这套 SFT 默认值时应记录为一次新运行。
 
 准备目录完成后包含 `train.jsonl`、`images/` 和 `prepared.json`。最后一个文件记录标签摘要、实际样本数、涉及的分片与 revision，以及训练 JSONL 的 SHA-256。每份清单使用独立目录。JSONL 中的图像路径为绝对路径，复用时保留目录位置。训练结果写入指定的新目录，其中包括 adapter checkpoint 和训练日志。
 
