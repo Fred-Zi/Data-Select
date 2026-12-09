@@ -1,6 +1,6 @@
 # 训练 PRISM Top 40%
 
-在 `baseline/prism` 分支运行 `scripts/train_prism40.py`，可选择训练 VinciCoder、视觉 JanusCode 或两个来源，每个选中的来源训练一轮。默认的两阶段实验先训练 VinciCoder，再加载轮末 LoRA 权重训练 JanusCode，第二阶段重新初始化 AdamW 和学习率调度器。完整的 40% 清单已经随分支提供。
+`baseline/prism` 提供两份 Top 40% 标签。可把每份标签单独准备成训练数据，再自由选择模型和数据执行 SFT。要复现实验中的固定顺序、末批补齐和学习率计划，可使用下文的 PRISM 实验入口。
 
 下表给出有效 batch 为 16 时的全量训练规模。
 
@@ -19,6 +19,31 @@ python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r envs/train.txt
 ```
+
+## 独立准备一份数据并训练
+
+已有 `train.jsonl` 时可直接运行第二条命令。首次提取 JanusCode Top 40% 时，`--raw-dir` 指向固定版本的原始 Parquet，`--output-dir` 指向新建或空的数据目录。
+
+```bash
+python scripts/prepare_subset.py \
+  --labels selection-labels/prism/JanusCode-top40.tsv.gz \
+  --raw-dir /path/to/JanusCode-800K \
+  --output-dir work/prepared/janus-top40
+```
+
+接下来将已准备的数据目录和起始权重传给通用 SFT。已有 VinciCoder 数据时，可将同一条命令的 `--data-dir` 改为 `work/prism40-local-b2-a8/prepared/VinciCoder`，同时指定新的训练输出目录。
+
+```bash
+CUDA_VISIBLE_DEVICES=0,1,2,3 NPROC_PER_NODE=4 bash scripts/train_sft.sh \
+  --data-dir work/prepared/janus-top40 --model /path/to/Qwen3-VL-8B-Instruct \
+  --output-dir runs/janus40-from-base --batch-size 8 --grad-accum 2
+```
+
+`--model` 也可指定完整模型 checkpoint 或含 `adapter_config.json` 的本地 LoRA checkpoint。若需显式指定 adapter 对应的基座，可使用 `--model /path/to/base --init-adapter /path/to/checkpoint-N`。新的一组数据与权重各自训练一轮，产物写到新的 `--output-dir`。
+
+## 复现固定 PRISM 实验
+
+`scripts/train_prism40.py` 使用 PRISM 的固定训练协议。默认实验先训练 VinciCoder 一轮，再加载该轮末的 LoRA 训练视觉 JanusCode 一轮，第二阶段重新初始化 AdamW 和学习率调度器。
 
 ### 选择训练来源
 
@@ -58,15 +83,7 @@ CUDA_VISIBLE_DEVICES=0,1,2,3 NPROC_PER_NODE=4 python scripts/train_prism40.py \
 
 每阶段更新数等于入选数除以有效 batch 后向上取整。末批从本轮洗牌后的开头取样补齐。例如单卡取 `--batch-size 2 --grad-accum 16` 时，有效 batch 为 32，VinciCoder 和 JanusCode 各更新 17,103 和 3,262 次，每个来源仍训练一轮。
 
-### 单独准备数据和使用 Hub 缓存
-
-若只想准备数据，可以单独运行准备脚本。以下命令用本地 Parquet 准备 JanusCode，目标目录应为空或尚未创建。
-
-```bash
-python scripts/prepare_subset.py \
-  --labels selection-labels/prism/JanusCode-top40.tsv.gz \
-  --raw-dir "$RAW_DIR" --output-dir "$PREPARED_DIR/JanusCode"
-```
+### 使用 Hub 缓存
 
 若只有标签，训练命令可以同时省略 `--raw-dir` 和 `--prepared-dir`。这会沿用原来的自动准备流程，结果写到 `$WORK_DIR/prepared/<来源>/`。可加 `--cache-dir /path/to/huggingface/hub` 指定 Hub 缓存，缺少的固定版本分片会从 Hub 下载。
 
