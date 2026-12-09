@@ -29,7 +29,7 @@ def read_json(path):
     return json.loads(path.read_text())
 
 
-def epoch_file(directory, prepared, labels_sha, count, effective_batch):
+def epoch_file(directory, output, prepared, labels_sha, count, effective_batch):
     """Materialize one fixed permutation plus tail padding; keep only offsets in RAM."""
     import numpy as np
 
@@ -38,7 +38,6 @@ def epoch_file(directory, prepared, labels_sha, count, effective_batch):
     src = directory / 'train.jsonl'
     if sha256(src) != prepared['train_sha256']:
         raise ValueError(f'{src}: prepared sample checksum mismatch')
-    output = directory / f'epoch-seed42-b{effective_batch}.jsonl'
     receipt = output.with_suffix('.json')
     if receipt.exists() and output.exists():
         meta = read_json(receipt)
@@ -50,6 +49,7 @@ def epoch_file(directory, prepared, labels_sha, count, effective_batch):
     # effective batch to the start of the same shuffle. The JSONL is in rank order.
     order = np.random.default_rng(np.random.SeedSequence([42, 0])).permutation(count)
     padded = math.ceil(count / effective_batch) * effective_batch
+    output.parent.mkdir(parents=True, exist_ok=True)
     tmp = output.with_suffix('.tmp')
     with src.open('rb') as stream, tmp.open('wb') as writer:
         offsets = [0]
@@ -84,7 +84,7 @@ def checkpoint_step(path, world):
 
 
 def stage(args, source, parent, world, train=True):
-    prepared = args.work_dir / 'prepared' / source
+    prepared = (args.data_dir or args.work_dir / 'prepared') / source
     run = args.work_dir / 'runs' / source
     labels = LABELS / f'{source}-top40.tsv.gz'
     entry, _ = read_manifest(labels)
@@ -104,9 +104,11 @@ def stage(args, source, parent, world, train=True):
                     parent_adapter_sha256=parent_sha)
     stamp = args.work_dir / f'{source}.run.json'
     done = args.work_dir / f'{source}.complete.json'
+    previous_train_sha = None
     if not args.print_command:
         if stamp.exists():
             previous = read_json(stamp)
+            previous_train_sha = previous.pop('train_sha256', None)
             # The first release used one sample per GPU and a global batch of 16.
             if 'batch_size' not in previous:
                 previous.update(batch_size=1, grad_accum=REFERENCE_BATCH // previous['world_size'],
@@ -122,24 +124,35 @@ def stage(args, source, parent, world, train=True):
             return final
         if not train:
             raise ValueError(f'Run --stage vinci first; missing {done}')
-        write_json(stamp, contract)
     if not train:
         return final
 
-    cmd = [sys.executable, str(SCRIPTS/'prepare_subset.py'), '--labels', str(labels), '--output-dir', str(prepared)]
-    if args.limit is not None:
-        cmd += ['--limit', str(count)]
-    if args.cache_dir:
-        cmd += ['--cache-dir', str(args.cache_dir)]
-    if args.local_only:
-        cmd += ['--local-only']
-    if args.print_command or not prepared.exists():
+    if args.data_dir:
+        print(f'Using prepared data: {prepared / "train.jsonl"}', flush=True)
+    elif args.print_command or not prepared.exists():
+        cmd = [sys.executable, str(SCRIPTS/'prepare_subset.py'), '--labels', str(labels), '--output-dir', str(prepared)]
+        if args.limit is not None:
+            cmd += ['--limit', str(count)]
+        if args.cache_dir:
+            cmd += ['--cache-dir', str(args.cache_dir)]
+        if args.local_only:
+            cmd += ['--local-only']
         print(shlex.join(cmd), flush=True)
         if not args.print_command:
             subprocess.run(cmd, check=True)
-    epoch = prepared / f'epoch-seed42-b{effective_batch}.jsonl'
+    epoch_dir = args.work_dir / 'epochs' / source if args.data_dir else prepared
+    epoch = epoch_dir / f'epoch-seed42-b{effective_batch}.jsonl'
     if not args.print_command:
-        epoch = epoch_file(prepared, read_json(prepared/'prepared.json'), entry['sha256'], count, effective_batch)
+        metadata = read_json(prepared/'prepared.json')
+        if previous_train_sha is None and run.exists():
+            # Older runs kept the input checksum in the ordered epoch receipt.
+            receipt = args.work_dir / 'prepared' / source / epoch.with_suffix('.json').name
+            if receipt.is_file():
+                previous_train_sha = read_json(receipt)['train_sha256']
+        if previous_train_sha and previous_train_sha != metadata['train_sha256']:
+            raise ValueError(f'{prepared}: input differs from the previous run; use a new --work-dir')
+        epoch_file(prepared, epoch, metadata, entry['sha256'], count, effective_batch)
+        write_json(stamp, dict(contract, train_sha256=metadata['train_sha256']))
     cmd = ['bash', str(SCRIPTS/'train_sft.sh'), '--dataset', str(epoch), '--output-dir', str(run),
            '--epochs', '1', '--prism-epoch', '--batch-size', str(args.batch_size),
            '--grad-accum', str(args.grad_accum)]
@@ -178,7 +191,9 @@ def stage(args, source, parent, world, train=True):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--work-dir', required=True, type=Path, help='Persistent data, checkpoints and provenance root')
+    parser.add_argument('--work-dir', required=True, type=Path, help='Directory for training outputs and run state')
+    parser.add_argument('--data-dir', '--prepared-dir', type=Path,
+                        help='Read prepared VinciCoder/ and JanusCode/ subsets here. If omitted, prepare under WORK_DIR/prepared.')
     parser.add_argument('--stage', choices=['all', 'vinci', 'janus'], default='all')
     parser.add_argument('--limit', type=int, help='Smoke test using the first N labels of each source')
     parser.add_argument('--batch-size', type=int, default=1, help='Samples per device per forward pass (default: 1)')
@@ -192,6 +207,20 @@ def main():
     parser.add_argument('--cpu', action='store_true', help='Test with a small local model on CPU')
     args = parser.parse_args()
     args.work_dir = args.work_dir.resolve()
+    if args.data_dir is not None:
+        args.data_dir = args.data_dir.resolve()
+        output_roots = [(args.work_dir / name).resolve() for name in ('epochs', 'runs')]
+        if args.work_dir.is_relative_to(args.data_dir) or any(
+                out.is_relative_to(args.data_dir) or args.data_dir.is_relative_to(out) for out in output_roots):
+            parser.error('choose separate directories for --data-dir and training outputs under --work-dir')
+        sources = {'all': SOURCES, 'vinci': SOURCES[:1], 'janus': SOURCES[1:]}[args.stage]
+        for source in sources:
+            if not args.print_command and (args.work_dir / f'{source}.complete.json').is_file():
+                continue
+            for filename in ('prepared.json', 'train.jsonl'):
+                expected = args.data_dir / source / filename
+                if not expected.is_file():
+                    parser.error(f'--data-dir expects prepared PRISM Top40 subsets; missing {expected}')
     if args.model_dir:
         args.model_dir = args.model_dir.resolve(strict=True)
     if args.local_only and not args.model_dir:

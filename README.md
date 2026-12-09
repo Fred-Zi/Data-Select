@@ -4,19 +4,19 @@
 
 ## PRISM Top 40%
 
-本分支已包含 VinciCoder 547,292 条和视觉 JanusCode 104,370 条入选标签。从固定 Qwen3-VL 基座开始，先训练 VinciCoder 一轮，再用该轮末的 LoRA 训练 JanusCode 一轮。激活训练环境后可以直接调整以下两个变量。单卡示例的有效 batch 为 2 × 8 = 16。
+本分支已包含 VinciCoder 547,292 条和视觉 JanusCode 104,370 条入选标签。从固定 Qwen3-VL 基座开始，先训练 VinciCoder 一轮，再用该轮末的 LoRA 训练 JanusCode 一轮。若之前用 `--work-dir work/prism40` 准备好了两个来源，激活训练环境后可以用下面的命令复用数据。把 `DATA_DIR` 换成实际的准备目录，`WORK_DIR` 指向本次训练的新目录。单卡示例的有效 batch 为 2 × 8 = 16。
 
 ```bash
 BATCH_SIZE=2
 GRAD_ACCUM=8
+DATA_DIR="work/prism40/prepared"
 WORK_DIR="work/prism40-1gpu-b${BATCH_SIZE}-a${GRAD_ACCUM}"
-CUDA_VISIBLE_DEVICES=0 python scripts/train_prism40.py --work-dir "$WORK_DIR" \
-  --batch-size "$BATCH_SIZE" --grad-accum "$GRAD_ACCUM" --print-command
-CUDA_VISIBLE_DEVICES=0 python scripts/train_prism40.py --work-dir "$WORK_DIR" \
+CUDA_VISIBLE_DEVICES=0 python scripts/train_prism40.py \
+  --data-dir "$DATA_DIR" --work-dir "$WORK_DIR" \
   --batch-size "$BATCH_SIZE" --grad-accum "$GRAD_ACCUM"
 ```
 
-安装依赖、多卡设置、分阶段运行和恢复见 [PRISM 40% 训练指南](experiments/prism/top40/README.md)。
+`--data-dir`（别名 `--prepared-dir`）指向同时包含 `VinciCoder/` 和 `JanusCode/` 的根目录。脚本只读已经准备好的样本，跳过数据下载，把训练顺序文件和 checkpoint 写到 `--work-dir`。若有本地模型，可加 `--model-dir /path/to/Qwen3-VL-8B-Instruct`。首次从标签自动准备数据时，省略 `--data-dir` 即可。只准备数据、多卡设置和恢复命令见 [PRISM 40% 训练指南](experiments/prism/top40/README.md)。
 
 ## 从一份标签开始训练
 
