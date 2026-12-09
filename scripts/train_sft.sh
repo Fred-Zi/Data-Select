@@ -11,6 +11,9 @@ Without --labels, --prepared-dir uses this branch's configs/default-selection.tx
 Preparation: --cache-dir DIR, --local-only, --limit N (first N labels)
 Training:    --model-dir DIR, --epochs N, --learning-rate LR, --batch-size N,
              --grad-accum N, --max-length N, --max-steps N
+             --init-adapter DIR starts with its trainable LoRA weights.
+             --resume-from-checkpoint DIR resumes a checkpoint in this --output-dir.
+             --prism-epoch uses the prepared PRISM epoch order and historic LR schedule.
              --cpu runs a CPU smoke test (use a small local test model).
              --print-command prints commands without preparing data or training.
 --local-only uses cached source shards and an explicit local --model-dir.
@@ -21,16 +24,19 @@ HELP
 die() { echo "train_sft: $*" >&2; exit 2; }
 labels='' prepared='' dataset='' output='' cache='' model_dir=''
 limit='' steps='' epochs=2 lr=1e-4 batch=1 accum=16 length=32768
-local_only=false print_only=false cpu=false
+local_only=false print_only=false cpu=false prism_epoch=false
+init_adapter='' resume=''
 while (($#)); do
     case "$1" in
         -h|--help) usage; exit 0 ;;
         --local-only) local_only=true; shift; continue ;;
+        --prism-epoch) prism_epoch=true; shift; continue ;;
         --cpu) cpu=true; shift; continue ;;
         --print-command) print_only=true; shift; continue ;;
     esac
     (($# >= 2)) && [[ -n $2 && $2 != --* ]] || die "missing value for $1"
     case "$1" in
+        --init-adapter) init_adapter=$2 ;; --resume-from-checkpoint) resume=$2 ;;
         --labels) labels=$2 ;; --prepared-dir) prepared=$2 ;;
         --dataset) dataset=$2 ;; --output-dir) output=$2 ;;
         --cache-dir) cache=$2 ;; --model-dir) model_dir=$2 ;;
@@ -56,7 +62,20 @@ for value in "$length" "$batch" "$accum" "${limit:-1}" "${steps:-1}"; do
     [[ $value =~ ^[1-9][0-9]*$ ]] || die "limits, sizes and step counts must be positive integers"
 done
 output=$(realpath -m -- "$output")
-[[ ! -e $output ]] || die "output already exists: $output (choose a new run directory)"
+if [[ -n $resume ]]; then
+    [[ -z $init_adapter && -n $dataset ]] || die "resume requires --dataset and is exclusive with --init-adapter"
+    resume=$(realpath -- "$resume")
+    [[ -f $resume/trainer_state.json && $(dirname -- "$resume") == "$output" ]] || die "expected checkpoint inside --output-dir"
+else
+    [[ ! -e $output ]] || die "output already exists: $output (choose a new run directory)"
+fi
+if [[ -n $init_adapter ]]; then
+    init_adapter=$(realpath -- "$init_adapter")
+    [[ -f $init_adapter/adapter_model.safetensors && -f $init_adapter/adapter_config.json ]] || die "incomplete --init-adapter"
+fi
+if [[ $prism_epoch == true && ( $epochs != 1 || -n $steps || -z $dataset ) ]]; then
+    die "--prism-epoch requires --epochs 1, an ordered --dataset, and epoch-based stopping"
+fi
 if [[ -n $model_dir ]]; then
     [[ -d $model_dir ]] || die "missing model directory: $model_dir"
     model_args=(--model "$(realpath -- "$model_dir")")
@@ -88,6 +107,8 @@ fi
 
 export IMAGE_MIN_TOKEN_NUM=64 IMAGE_MAX_TOKEN_NUM=1024
 if [[ $local_only == true ]]; then export HF_HUB_OFFLINE=1; fi
+weight_decay=0.1 beta2=0.95
+if [[ $prism_epoch == true ]]; then weight_decay=0.01; beta2=0.999; fi
 train=("$python_bin" -m swift.cli.main sft
     "${model_args[@]}" --model_type qwen3_vl --use_hf true --check_model false
     --dataset "$dataset" --split_dataset_ratio 0
@@ -97,11 +118,17 @@ train=("$python_bin" -m swift.cli.main sft
     --torch_dtype bfloat16 --bf16 true --attn_impl sdpa --gradient_checkpointing true
     --per_device_train_batch_size "$batch" --gradient_accumulation_steps "$accum"
     --num_train_epochs "$epochs" --learning_rate "$lr" --max_length "$length"
-    --lr_scheduler_type cosine --warmup_ratio 0.03 --weight_decay 0.1
-    --optim adamw_torch_fused --adam_beta1 0.9 --adam_beta2 0.95 --max_grad_norm 1
+    --lr_scheduler_type cosine --warmup_ratio 0.03 --weight_decay "$weight_decay"
+    --optim adamw_torch_fused --adam_beta1 0.9 --adam_beta2 "$beta2" --max_grad_norm 1
     --save_strategy steps --save_steps 500 --save_total_limit 2
     --eval_strategy no --report_to none --logging_steps 10 --seed 42 --data_seed 42
     --dataloader_num_workers 0 --output_dir "$output" --add_version false)
+if [[ $prism_epoch == true ]]; then
+    train+=(--external_plugins "$script_dir/prism_epoch_optimizer.py" --optimizer prism_epoch_adamw
+            --dataset_shuffle false --train_dataloader_shuffle false)
+fi
+[[ -z $init_adapter ]] || train+=(--adapters "$init_adapter")
+[[ -z $resume ]] || train+=(--resume_from_checkpoint "$resume")
 if [[ $cpu == true ]]; then export CUDA_VISIBLE_DEVICES=""; train+=(--use_cpu true); fi
 [[ -z $steps ]] || train+=(--max_steps "$steps")
 if [[ $print_only == true ]]; then
@@ -113,7 +140,7 @@ if [[ $print_only == true ]]; then
     exit 0
 fi
 mkdir -p -- "$(dirname -- "$output")"
-mkdir -- "$output" || die "another run already owns $output"
+if [[ -z $resume ]]; then mkdir -- "$output" || die "another run already owns $output"; fi
 # Relative image paths in an externally prepared JSONL resolve beside that file.
 cd -- "$(dirname -- "$dataset")"
 exec "${train[@]}"

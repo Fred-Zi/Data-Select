@@ -5,7 +5,7 @@ description: 在 Data-Select 仓库中，使用现成的 Visible-Focus、Random 
 
 在含有 `scripts/prepare_subset.py`、`scripts/train_sft.sh` 和 `selection-labels/` 的仓库根目录工作。若 skill 安装在其他位置，用用户给定的 Data-Select 检出目录。环境安装和参数在仓库 README 中。
 
-1. 按方法、数据源、比例选择一份 `.tsv.gz`，保留其同目录的 `metadata.json`。main 有 VinciCoder Focus Top、Bottom 和两源 Random；PRISM 有两个来源各三档；ScalSelect 按来源分文件；DataTailor、Self-Filter、COINCIDE 各自的文件已包含两种来源。遇到当前无正式清单的方法，报告缺少哪个产物。
+1. 按方法、数据源、比例选择一份 `.tsv.gz`，保留其同目录的 `metadata.json`。main 有 VinciCoder Focus Top、Bottom 和两源 Random；PRISM 有两个来源各四档；ScalSelect 按来源分文件；DataTailor、Self-Filter、COINCIDE 各自的文件已包含两种来源。遇到当前无正式清单的方法，报告缺少哪个产物。
 2. 只需要训练数据时执行 `python scripts/prepare_subset.py --labels FILE --output-dir NEW_DIR`。解析器自动核验 SHA-256 和计数，按公开分片内行号获取源样本。指定 `--limit N` 只取原顺序的前 N 项；在报告中保留这个范围。已有固定版本 Hub 缓存时可用 `--cache-dir DIR --local-only`。
-3. 用户要求从标签训练时，执行 `bash scripts/train_sft.sh --labels FILE --prepared-dir NEW_DIR --output-dir NEW_RUN`。使用分支默认标签可省略 --labels；默认文件记录在 configs/default-selection.txt。已准备子集则执行 `bash scripts/train_sft.sh --dataset DIR/train.jsonl --output-dir NEW_RUN`。离线训练附 `--model-dir LOCAL_MODEL --local-only`。按所选设备和总 batch 设置 GPU 数、每卡 batch 和梯度累积；跨方法比较时记录这些设置。
+3. 用户要求运行 PRISM 40% 两阶段实验时，按 [Top 40% 指南](../../../experiments/prism/top40/README.md) 使用 scripts/train_prism40.py，从 VinciCoder 轮末 LoRA 初始化 JanusCode。用户要求从单份标签训练时，执行 `bash scripts/train_sft.sh --labels FILE --prepared-dir NEW_DIR --output-dir NEW_RUN`。使用分支默认标签可省略 --labels；默认文件记录在 configs/default-selection.txt。已准备子集则执行 `bash scripts/train_sft.sh --dataset DIR/train.jsonl --output-dir NEW_RUN`。离线训练附 `--model-dir LOCAL_MODEL --local-only`。按所选设备和总 batch 设置 GPU 数、每卡 batch 和梯度累积；跨方法比较时记录这些设置。
 4. 以 `prepared.json` 的 count、full_count、labels_sha256 确认使用的子集，以训练输出目录中的 trainer 日志和 adapter checkpoint 确认训练进度。将准备目录保留在原路径，JSONL 中的图片使用绝对路径。用户只要求写脚本、准备数据或预览命令时，分别完成对应阶段。

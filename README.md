@@ -1,6 +1,10 @@
 # Data-Select
 
-用已有选样结果训练 Qwen3-VL。选一份标签清单，脚本就会从固定版本的 JanusCode 或 VinciCoder 下载涉及的 Parquet 分片，按清单顺序还原图文或纯文本对话，并启动语言侧 LoRA SFT。仓库随代码提供 15 份压缩标签，训练样本和权重由使用者下载。
+用已有选样结果训练 Qwen3-VL。选一份标签清单，脚本就会从固定版本的 JanusCode 或 VinciCoder 下载涉及的 Parquet 分片，按清单顺序还原图文或纯文本对话，并启动语言侧 LoRA SFT。仓库随代码提供 17 份压缩标签，训练样本和权重由使用者下载。
+
+## PRISM Top 40%
+
+本分支已包含 VinciCoder 547,292 条和视觉 JanusCode 104,370 条入选标签。从固定 Qwen3-VL 基座开始，先训练 VinciCoder 一轮，再用该轮末的 LoRA 训练 JanusCode 一轮。安装依赖、启动命令、分阶段运行和恢复见 [PRISM 40% 训练指南](experiments/prism/top40/README.md)。
 
 ## 从一份标签开始训练
 
@@ -49,7 +53,7 @@ bash scripts/train_sft.sh \
 |---|---|---|
 | main | main/vinci_focus_top_mid17_20.tsv.gz、main/vinci_focus_bottom_mid17_20.tsv.gz | VinciCoder，各 132,884 |
 | main | main/janus_random10.tsv.gz、main/vinci_random10.tsv.gz | JanusCode 70,111；VinciCoder 132,884 |
-| baseline/prism | prism/{JanusCode,VinciCoder}-top{10,20,30}.tsv.gz | 每个来源各三档，每次传入一个实际文件名 |
+| baseline/prism | prism/{JanusCode,VinciCoder}-top{10,20,30,40}.tsv.gz | 每个来源各四档，每次传入一个实际文件名 |
 | baseline/datatailor | baselines/datatailor.tsv.gz | 混合来源 192,604 |
 | baseline/self-filter | baselines/self-filter.tsv.gz | 混合来源 197,783 |
 | baseline/coincide | baselines/coincide.tsv.gz | 混合来源 197,783 |

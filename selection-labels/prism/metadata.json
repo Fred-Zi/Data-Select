@@ -86,6 +86,36 @@
       "ordered_keys_sha256": "4d927fdb659a280ba947b9142db8917629c4e01214e37a107041caa3a3db4b8c",
       "original_manifest": "prism_top30_20261206/selection/VinciCoder.ids",
       "original_manifest_sha256": "4d927fdb659a280ba947b9142db8917629c4e01214e37a107041caa3a3db4b8c"
+    },
+    {
+      "file": "JanusCode-top40.tsv.gz",
+      "source": "JanusCode",
+      "ratio_percent": 40,
+      "count": 104370,
+      "sha256": "2a47e79c0af9022e1dac1ce175ef81c5ef26151c43261dcdbbe90cf50e34fd6d",
+      "ordered_keys_sha256": "03ab465c1fe068bcf855843b1a8f731f9f8b1e0bd4654ff98571440a27e303c7",
+      "ranking_file": "scores/fullscale/prism_top10/JanusCode.npy",
+      "ranking_sha256": "7e77a01e8f51cde02a2c8db1143d58f882c0fb5c5ba0a04cb02f1789664ab90c",
+      "verified_prefix_percent": [
+        10,
+        20,
+        30
+      ]
+    },
+    {
+      "file": "VinciCoder-top40.tsv.gz",
+      "source": "VinciCoder",
+      "ratio_percent": 40,
+      "count": 547292,
+      "sha256": "91fb6db1315f51f76db871fcef1e349cde4e9dee8dcc9507c0f80e661c4668b1",
+      "ordered_keys_sha256": "e68e5a8b997118bb1952ed9316fe4d7deeb089c904450672b21c4f993c3e1294",
+      "ranking_file": "scores/fullscale/prism_top10/VinciCoder.npy",
+      "ranking_sha256": "d5a6da8a52d37ca1a775c94afdde19434a86c0de6d9d312f0a39405406dcab44",
+      "verified_prefix_percent": [
+        10,
+        20,
+        30
+      ]
     }
   ]
 }
