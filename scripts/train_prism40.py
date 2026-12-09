@@ -16,7 +16,7 @@ from prepare_subset import read_manifest, sha256
 SCRIPTS = Path(__file__).resolve().parent
 LABELS = SCRIPTS.parent / 'selection-labels/prism'
 SOURCES = ('VinciCoder', 'JanusCode')
-BATCH = 16
+REFERENCE_BATCH = 16
 
 
 def write_json(path, value):
@@ -29,7 +29,7 @@ def read_json(path):
     return json.loads(path.read_text())
 
 
-def epoch_file(directory, prepared, labels_sha, count):
+def epoch_file(directory, prepared, labels_sha, count, effective_batch):
     """Materialize one fixed permutation plus tail padding; keep only offsets in RAM."""
     import numpy as np
 
@@ -38,8 +38,8 @@ def epoch_file(directory, prepared, labels_sha, count):
     src = directory / 'train.jsonl'
     if sha256(src) != prepared['train_sha256']:
         raise ValueError(f'{src}: prepared sample checksum mismatch')
-    output = directory / 'epoch-seed42-b16.jsonl'
-    receipt = directory / 'epoch-seed42-b16.json'
+    output = directory / f'epoch-seed42-b{effective_batch}.jsonl'
+    receipt = output.with_suffix('.json')
     if receipt.exists() and output.exists():
         meta = read_json(receipt)
         if meta['train_sha256'] == prepared['train_sha256'] and sha256(output) == meta['sha256']:
@@ -49,7 +49,7 @@ def epoch_file(directory, prepared, labels_sha, count):
     # Historical train30.py uses SeedSequence([42, epoch]), then wraps the last
     # effective batch to the start of the same shuffle. The JSONL is in rank order.
     order = np.random.default_rng(np.random.SeedSequence([42, 0])).permutation(count)
-    padded = math.ceil(count / BATCH) * BATCH
+    padded = math.ceil(count / effective_batch) * effective_batch
     tmp = output.with_suffix('.tmp')
     with src.open('rb') as stream, tmp.open('wb') as writer:
         offsets = [0]
@@ -91,20 +91,28 @@ def stage(args, source, parent, world, train=True):
     count = args.limit if args.limit is not None else entry['count']
     if not 1 <= count <= entry['count']:
         raise ValueError(f'--limit must be in [1,{entry["count"]}]')
-    steps = math.ceil(count / BATCH)
+    effective_batch = world * args.batch_size * args.grad_accum
+    steps = math.ceil(count / effective_batch)
     final = run / f'checkpoint-{steps}'
     parent_sha = None
     if parent is not None and not args.print_command:
         parent_sha = sha256(parent/'adapter_model.safetensors')
     contract = dict(protocol='prism40-swift-epoch-v1', source=source, labels_sha256=entry['sha256'],
                     selected=count, steps=steps, world_size=world, cpu=args.cpu,
+                    batch_size=args.batch_size, grad_accum=args.grad_accum, effective_batch=effective_batch,
                     model=str(args.model_dir) if args.model_dir else 'Qwen/Qwen3-VL-8B-Instruct@0c351dd01ed87e9c1b53cbc748cba10e6187ff3b',
                     parent_adapter_sha256=parent_sha)
     stamp = args.work_dir / f'{source}.run.json'
     done = args.work_dir / f'{source}.complete.json'
     if not args.print_command:
-        if stamp.exists() and read_json(stamp) != contract:
-            raise ValueError(f'{stamp}: incompatible run; use the same options or a new --work-dir')
+        if stamp.exists():
+            previous = read_json(stamp)
+            # The first release used one sample per GPU and a global batch of 16.
+            if 'batch_size' not in previous:
+                previous.update(batch_size=1, grad_accum=REFERENCE_BATCH // previous['world_size'],
+                                effective_batch=REFERENCE_BATCH)
+            if previous != contract:
+                raise ValueError(f'{stamp}: incompatible run; use the same options or a new --work-dir')
         if (done.exists() or run.exists()) and not stamp.is_file():
             raise ValueError(f'{stamp}: missing run provenance')
         if done.exists():
@@ -129,11 +137,12 @@ def stage(args, source, parent, world, train=True):
         print(shlex.join(cmd), flush=True)
         if not args.print_command:
             subprocess.run(cmd, check=True)
-    epoch = prepared / 'epoch-seed42-b16.jsonl'
+    epoch = prepared / f'epoch-seed42-b{effective_batch}.jsonl'
     if not args.print_command:
-        epoch_file(prepared, read_json(prepared/'prepared.json'), entry['sha256'], count)
+        epoch = epoch_file(prepared, read_json(prepared/'prepared.json'), entry['sha256'], count, effective_batch)
     cmd = ['bash', str(SCRIPTS/'train_sft.sh'), '--dataset', str(epoch), '--output-dir', str(run),
-           '--epochs', '1', '--prism-epoch', '--batch-size', '1', '--grad-accum', str(BATCH//world)]
+           '--epochs', '1', '--prism-epoch', '--batch-size', str(args.batch_size),
+           '--grad-accum', str(args.grad_accum)]
     if args.model_dir:
         cmd += ['--model-dir', str(args.model_dir)]
     if args.cpu:
@@ -149,7 +158,9 @@ def stage(args, source, parent, world, train=True):
         cmd += ['--resume-from-checkpoint', str(run/f'checkpoint-{latest}')]
     elif parent is not None:
         cmd += ['--init-adapter', str(parent)]
-    print(f'{source}: {count} selected, {steps*BATCH-count} padded positions, {steps} updates', flush=True)
+    print(f'{source}: {count} selected, effective batch {effective_batch} '
+          f'({world} processes x {args.batch_size} samples x {args.grad_accum} accumulation), '
+          f'{steps*effective_batch-count} padded positions, {steps} updates', flush=True)
     print(shlex.join(cmd), flush=True)
     if args.print_command:
         return final
@@ -170,6 +181,9 @@ def main():
     parser.add_argument('--work-dir', required=True, type=Path, help='Persistent data, checkpoints and provenance root')
     parser.add_argument('--stage', choices=['all', 'vinci', 'janus'], default='all')
     parser.add_argument('--limit', type=int, help='Smoke test using the first N labels of each source')
+    parser.add_argument('--batch-size', type=int, default=1, help='Samples per device per forward pass (default: 1)')
+    parser.add_argument('--grad-accum', type=int,
+                        help='Gradient accumulation steps (default: max(1, 16 // (processes * batch-size)))')
     parser.add_argument('--model-dir', type=Path, help='Local Qwen3-VL base model (defaults to the pinned Hub model)')
     parser.add_argument('--cache-dir', type=Path, help='Hugging Face Hub dataset cache')
     parser.add_argument('--local-only', action='store_true', help='Use cached shards and --model-dir')
@@ -183,8 +197,12 @@ def main():
     if args.local_only and not args.model_dir:
         parser.error('--local-only requires --model-dir')
     world = int(os.environ.get('NPROC_PER_NODE', '1'))
-    if int(os.environ.get('NNODES', '1')) != 1 or world not in (1, 2, 4, 8, 16) or (args.cpu and world != 1):
-        parser.error('single-node training requires 1, 2, 4, 8, or 16 processes (CPU smoke: 1)')
+    if int(os.environ.get('NNODES', '1')) != 1 or world < 1 or (args.cpu and world != 1):
+        parser.error('single-node training requires a positive NPROC_PER_NODE (CPU smoke: 1)')
+    if args.batch_size < 1 or (args.grad_accum is not None and args.grad_accum < 1):
+        parser.error('--batch-size and --grad-accum must be positive integers')
+    if args.grad_accum is None:
+        args.grad_accum = max(1, REFERENCE_BATCH // (world * args.batch_size))
     if not args.cpu:
         visible = os.environ.setdefault('CUDA_VISIBLE_DEVICES', ','.join(map(str, range(world))))
         if len(visible.split(',')) != world or not visible.strip():
