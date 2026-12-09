@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Train PRISM Top40 for one VinciCoder epoch, then one visual JanusCode epoch."""
+"""Train PRISM Top40 for one epoch on VinciCoder, visual JanusCode, or each in sequence."""
 import argparse
 import fcntl
 import json
@@ -229,7 +229,11 @@ def main():
     parser.add_argument('--prepared-dir', '--data-dir', type=Path,
                         help='Reuse prepared VinciCoder/ and JanusCode/ subsets here. With --raw-dir, '
                              'build missing subsets here. Defaults to WORK_DIR/prepared.')
-    parser.add_argument('--stage', choices=['all', 'vinci', 'janus'], default='all')
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument('--train-source', choices=['vinci', 'janus', 'both'],
+                           help='Train a single source from the base model, or train Vinci then Janus (default: both)')
+    selection.add_argument('--stage', choices=['all', 'vinci', 'janus'],
+                           help='Run part of the sequential experiment. The Janus stage requires a completed Vinci run.')
     parser.add_argument('--limit', type=int, help='Smoke test using the first N labels of each source')
     parser.add_argument('--batch-size', type=int, default=1, help='Samples per device per forward pass (default: 1)')
     parser.add_argument('--grad-accum', type=int,
@@ -238,9 +242,10 @@ def main():
     parser.add_argument('--cache-dir', type=Path, help='Hugging Face Hub dataset cache')
     parser.add_argument('--local-only', action='store_true', help='Use cached shards and --model-dir')
     parser.add_argument('--resume', action='store_true', help='Continue interrupted stages from complete optimizer checkpoints')
-    parser.add_argument('--print-command', action='store_true', help='Describe both preparation and training without writing data')
+    parser.add_argument('--print-command', action='store_true', help='Preview preparation and training for the selected sources')
     parser.add_argument('--cpu', action='store_true', help='Test with a small local model on CPU')
     args = parser.parse_args()
+    sources = {'vinci': SOURCES[:1], 'janus': SOURCES[1:]}.get(args.train_source or args.stage, SOURCES)
     args.work_dir = args.work_dir.resolve()
     if args.prepared_dir is not None:
         args.prepared_dir = args.prepared_dir.resolve()
@@ -249,7 +254,6 @@ def main():
                 out.is_relative_to(args.prepared_dir) or args.prepared_dir.is_relative_to(out) for out in output_roots):
             parser.error('choose separate directories for --prepared-dir and training outputs under --work-dir')
     if args.prepared_dir and not args.raw_dir:
-        sources = {'all': SOURCES, 'vinci': SOURCES[:1], 'janus': SOURCES[1:]}[args.stage]
         for source in sources:
             if not args.print_command and (args.work_dir / f'{source}.complete.json').is_file():
                 continue
@@ -274,10 +278,17 @@ def main():
             parser.error('set NPROC_PER_NODE to the number of CUDA_VISIBLE_DEVICES')
 
     def execute():
-        parent = stage(args, SOURCES[0], None, world, train=args.stage != 'janus')
-        if args.stage != 'vinci':
-            final = stage(args, SOURCES[1], parent, world)
-            print(f'Janus epoch-end adapter: {final}')
+        if sources == SOURCES:
+            janus_stamp = args.work_dir / 'JanusCode.run.json'
+            if janus_stamp.is_file() and read_json(janus_stamp)['parent_adapter_sha256'] is None:
+                raise ValueError(f'{janus_stamp}: JanusCode was initialized from the base model; '
+                                 'use a new --work-dir for the sequential experiment')
+        parent = None
+        if args.stage == 'janus':
+            parent = stage(args, SOURCES[0], None, world, train=False)
+        for source in sources:
+            parent = stage(args, source, parent, world)
+            print(f'{source} epoch-end adapter: {parent}', flush=True)
 
     if args.print_command:
         execute()

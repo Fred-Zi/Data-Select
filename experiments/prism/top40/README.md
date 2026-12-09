@@ -1,6 +1,6 @@
 # 训练 PRISM Top 40%
 
-在 `baseline/prism` 分支运行 `scripts/train_prism40.py`。程序先从固定的 Qwen3-VL-8B-Instruct 基座在 VinciCoder 上训练一轮，再加载该轮末的 LoRA 权重，在视觉 JanusCode 上训练一轮。第二阶段重新初始化 AdamW 和学习率调度器。完整的 40% 清单已经随分支提供。
+在 `baseline/prism` 分支运行 `scripts/train_prism40.py`，可选择训练 VinciCoder、视觉 JanusCode 或两个来源，每个选中的来源训练一轮。默认的两阶段实验先训练 VinciCoder，再加载轮末 LoRA 权重训练 JanusCode，第二阶段重新初始化 AdamW 和学习率调度器。完整的 40% 清单已经随分支提供。
 
 下表给出有效 batch 为 16 时的全量训练规模。
 
@@ -20,18 +20,26 @@ source .venv/bin/activate
 python -m pip install -r envs/train.txt
 ```
 
-### 用本地数据一次启动两个阶段
+### 选择训练来源
 
-把 `RAW_DIR` 换成原始 Parquet 的实际位置。下面的例子复用已有的准备目录，训练结果写到本次运行的 `work/prism40-run2`。
+在下面的四卡命令里设置 `TRAIN_SOURCE`，并将 `RAW_DIR` 换成原始 Parquet 的实际位置。不同来源选择共用准备目录，各自使用独立的训练工作目录。
+
+| `--train-source` | 训练顺序与起始权重 |
+|---|---|
+| `vinci` | 从 Qwen3-VL-8B-Instruct 基座开始，只训练 VinciCoder。 |
+| `janus` | 从同一基座开始，只训练 JanusCode，可直接使用新的工作目录。 |
+| `both`（默认） | 从基座训练 VinciCoder，再从 VinciCoder 轮末 LoRA 继续训练 JanusCode。 |
 
 ```bash
+TRAIN_SOURCE=both
 RAW_DIR="/path/to/raw"
 PREPARED_DIR="work/prism40-local-b2-a8/prepared"
-WORK_DIR="work/prism40-run2"
 BATCH_SIZE=8
 GRAD_ACCUM=2
+WORK_DIR="work/prism40-${TRAIN_SOURCE}-b${BATCH_SIZE}-a${GRAD_ACCUM}"
 
 CUDA_VISIBLE_DEVICES=0,1,2,3 NPROC_PER_NODE=4 python scripts/train_prism40.py \
+  --train-source "$TRAIN_SOURCE" \
   --raw-dir "$RAW_DIR" --prepared-dir "$PREPARED_DIR" --work-dir "$WORK_DIR" \
   --batch-size "$BATCH_SIZE" --grad-accum "$GRAD_ACCUM"
 ```
@@ -42,9 +50,9 @@ CUDA_VISIBLE_DEVICES=0,1,2,3 NPROC_PER_NODE=4 python scripts/train_prism40.py \
 | `--prepared-dir`（旧名 `--data-dir`） | 按来源保存选出的 Top 40%。每个已准备的子目录含 `train.jsonl`、`prepared.json` 和 `images/`。JSONL 记录了图片的绝对路径，复用时须保持原图片路径可访问。 |
 | `--work-dir` | 本次运行的训练顺序文件、训练日志和 checkpoint。不同 batch 设置可用各自的工作目录，共享同一个准备目录。 |
 
-每个来源的准备目录为空或尚未创建时，脚本从本地分片提取该阶段的入选样本。有完整子目录时，校验并直接复用。例如只准备好了 VinciCoder，可以把 `--raw-dir` 直接指向 JanusCode 原始数据集。脚本先用现成的 VinciCoder 训练，再准备并训练 JanusCode。两套原始数据分别位于不同磁盘时，将示例中的 `--raw-dir "$RAW_DIR"` 换成 `--raw-dir /disk1/VinciCoder-1.6M-SFT --raw-dir /disk2/JanusCode-800K`。本地分片须保留标签所用固定版本的相对路径和行顺序。
+脚本只检查选中的来源。其准备目录为空或尚未创建时，从本地分片提取入选样本。有完整子目录时，校验并直接复用。例如选 `both` 且只准备好了 VinciCoder，可以把 `--raw-dir` 直接指向 JanusCode 原始数据集。脚本先用现成的 VinciCoder 训练，再准备并训练 JanusCode。两套原始数据分别位于不同磁盘时，将示例中的 `--raw-dir "$RAW_DIR"` 换成 `--raw-dir /disk1/VinciCoder-1.6M-SFT --raw-dir /disk2/JanusCode-800K`。本地分片须保留标签所用固定版本的相对路径和行顺序。
 
-两份子集都已准备好时，可以省略 `--raw-dir`，仅传 `--prepared-dir` 以只读方式复用。加 `--print-command` 可先预览。指定本地原始分片后，数据准备只读本地文件。如果基座模型也已下载，在命令末尾加 `--model-dir /path/to/Qwen3-VL-8B-Instruct --local-only` 即可完全离线。
+所选子集都已准备好时，可以省略 `--raw-dir`，仅传 `--prepared-dir` 以只读方式复用。例如单训 JanusCode，只需准备目录下的 `JanusCode/`。加 `--print-command` 可先预览。指定本地原始分片后，数据准备只读本地文件。如果基座模型也已下载，在命令末尾加 `--model-dir /path/to/Qwen3-VL-8B-Instruct --local-only` 即可完全离线。
 
 **有效 batch = 训练进程数 × 每卡 batch size × 梯度累积步数。** 上例为 4 × 8 × 2 = 64。想在四卡上保持历史的有效 batch 16，可设置 `--batch-size 2 --grad-accum 2`。两个参数均为正整数。`--batch-size` 默认为 1。省略 `--grad-accum` 时，脚本取 `max(1, 16 // (进程数 × 每卡 batch size))`，其中 `//` 为向下取整。
 
@@ -68,23 +76,24 @@ python scripts/prepare_subset.py \
 
 ```bash
 CUDA_VISIBLE_DEVICES=0,1 NPROC_PER_NODE=2 python scripts/train_prism40.py \
-  --raw-dir "$RAW_DIR" --prepared-dir "$PREPARED_DIR" \
-  --work-dir work/prism40-2gpu-b2-a4 --batch-size 2 --grad-accum 4
+  --train-source "$TRAIN_SOURCE" --raw-dir "$RAW_DIR" --prepared-dir "$PREPARED_DIR" \
+  --work-dir "work/prism40-${TRAIN_SOURCE}-2gpu-b2-a4" --batch-size 2 --grad-accum 4
 ```
 
-**先做小试**可以使用每个来源的前 16 条，在单卡上以有效 batch 16 各更新一次。原始路径需包含两个来源，小试使用独立的准备目录和工作目录。
+**先做小试**可以使用每个选中来源的前 16 条，在单卡上以有效 batch 16 各更新一次。原始路径需包含所选来源，小试使用独立的准备目录和工作目录。
 
 ```bash
 CUDA_VISIBLE_DEVICES=0 python scripts/train_prism40.py \
-  --raw-dir "$RAW_DIR" --prepared-dir work/prepared/prism40-first16 \
-  --work-dir work/prism40-smoke --batch-size 1 --grad-accum 16 --limit 16
+  --train-source "$TRAIN_SOURCE" --raw-dir "$RAW_DIR" --prepared-dir work/prepared/prism40-first16 \
+  --work-dir "work/prism40-${TRAIN_SOURCE}-smoke" --batch-size 1 --grad-accum 16 --limit 16
 ```
 
 ## 分阶段运行、恢复与产物
 
-如需分别安排两次作业，下面的四卡命令沿用上文定义的变量。两阶段使用相同的模型、卡数、每卡 batch size 和梯度累积步数。第二条命令会校验 VinciCoder 轮末 adapter，再开始 JanusCode。
+如需把 `both` 的顺序训练拆为两次作业，使用 `--stage`。它和 `--train-source` 两个参数每次只选一个。两次作业共用工作目录、模型、卡数、每卡 batch size 和梯度累积步数。`--stage janus` 会校验并加载该工作目录中的 VinciCoder 轮末 adapter。单独从基座训练 JanusCode 时使用 `--train-source janus`。
 
 ```bash
+WORK_DIR="work/prism40-both-b${BATCH_SIZE}-a${GRAD_ACCUM}"
 CUDA_VISIBLE_DEVICES=0,1,2,3 NPROC_PER_NODE=4 python scripts/train_prism40.py \
   --raw-dir "$RAW_DIR" --prepared-dir "$PREPARED_DIR" --work-dir "$WORK_DIR" \
   --batch-size "$BATCH_SIZE" --grad-accum "$GRAD_ACCUM" --stage vinci
@@ -101,9 +110,9 @@ CUDA_VISIBLE_DEVICES=0,1,2,3 NPROC_PER_NODE=4 python scripts/train_prism40.py \
 |---|---|
 | epochs/{VinciCoder,JanusCode}/epoch-seed42-b{B}.jsonl | 使用 `--prepared-dir` 时生成的训练顺序文件 |
 | epochs/{VinciCoder,JanusCode}/epoch-seed42-b{B}.json | 对应 JSONL 的校验值、实际训练位置数和补齐数 |
-| runs/VinciCoder/checkpoint-{S}/ | 第一阶段轮末 adapter 和完整训练状态 |
-| runs/JanusCode/checkpoint-{S}/ | 全量 40% 实验最终 adapter 和完整训练状态 |
-| VinciCoder.complete.json、JanusCode.complete.json | 完成步数、轮末 adapter 摘要、第二阶段父 adapter 摘要 |
+| runs/VinciCoder/checkpoint-{S}/ | 训练 VinciCoder 时的轮末 adapter 和完整训练状态 |
+| runs/JanusCode/checkpoint-{S}/ | 训练 JanusCode 时的轮末 adapter 和完整训练状态 |
+| `<来源>.complete.json` | 完成步数、轮末 adapter 摘要和父 adapter 摘要。从基座训练的父摘要为 `null`。 |
 
 ## 和历史 20%、30% 的对照
 
@@ -111,7 +120,7 @@ CUDA_VISIBLE_DEVICES=0,1,2,3 NPROC_PER_NODE=4 python scripts/train_prism40.py \
 
 训练使用 BF16、语言侧 LoRA r16/alpha32/dropout 0.05、32,768 上下文，冻结视觉塔与对齐层，只监督最后一轮回答。每阶段按历史 seed 42 洗牌，用当轮开头的样本补齐末批。AdamW 的 beta 为 (0.9, 0.999)，权重衰减 0.01，峰值学习率 1e-4。每阶段仅执行十轮余弦计划中的第一轮，warmup 为该阶段十轮总步数的 3%（向上取整）。有效 batch 为 16 时两阶段分别 warmup 10,262 和 1,958 步。改变有效 batch 后，脚本按新步数重新计算。
 
-历史 20%/30% 使用自定义训练器。本脚本使用 ms-swift 的模板、损失归约、微批处理和 checkpoint 实现；数值结果可能不同。脚本完成后交付两阶段 adapter，历史 dev 评估和下游 benchmark 需单独运行。
+历史 20%/30% 使用自定义训练器。本脚本使用 ms-swift 的模板、损失归约、微批处理和 checkpoint 实现；数值结果可能不同。脚本为每个已训练的来源保存轮末 adapter，历史 dev 评估和下游 benchmark 需单独运行。
 
 有原始 PRISM 分数和冻结索引时，可用以下命令独立重导清单。常规训练直接使用仓库内两份标签。
 

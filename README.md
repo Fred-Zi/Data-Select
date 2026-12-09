@@ -4,17 +4,19 @@
 
 ## PRISM Top 40%
 
-本分支包含 VinciCoder 547,292 条和视觉 JanusCode 104,370 条入选标签。一次启动即可依次训练两个来源，每个来源一轮。把下面的 `/path/to/raw` 换成原始 Parquet 所在目录。四卡示例的有效 batch 为 4 × 8 × 2 = 64。
+本分支包含 VinciCoder 547,292 条和视觉 JanusCode 104,370 条入选标签。把下面的 `TRAIN_SOURCE` 设为 `vinci` 或 `janus`，即可从 Qwen3-VL 基座单独训练该来源一轮。默认值 `both` 先训 VinciCoder 一轮，再加载其 LoRA 训练 JanusCode 一轮。把 `/path/to/raw` 换成原始 Parquet 所在目录。四卡示例的有效 batch 为 4 × 8 × 2 = 64。
 
 ```bash
+TRAIN_SOURCE=both
 CUDA_VISIBLE_DEVICES=0,1,2,3 NPROC_PER_NODE=4 python scripts/train_prism40.py \
+  --train-source "$TRAIN_SOURCE" \
   --raw-dir /path/to/raw \
   --prepared-dir work/prism40-local-b2-a8/prepared \
-  --work-dir work/prism40-run2 \
+  --work-dir "work/prism40-${TRAIN_SOURCE}-b8-a2" \
   --batch-size 8 --grad-accum 2
 ```
 
-脚本逐个来源检查 `--prepared-dir`。例如其中已有完整的 `VinciCoder/`，只缺 `JanusCode/`，会直接复用 VinciCoder，只从原始 Parquet 提取 JanusCode 的入选样本。这时 `--raw-dir` 可以直接指向 JanusCode 原始目录。如果两份都要准备，传它们的共同父目录，或为两个原始目录各传一次 `--raw-dir`。训练顺序文件、日志和 checkpoint 写入 `--work-dir`。目录结构、离线训练和恢复命令见 [PRISM 40% 训练指南](experiments/prism/top40/README.md)。
+脚本只准备选中的来源。若对应数据都已在 `--prepared-dir` 中，可以省略 `--raw-dir`。例如选 `both` 时，已有完整的 `VinciCoder/`、只缺 `JanusCode/`，可直接传 JanusCode 原始目录。如果两份都要准备，传它们的共同父目录，或为两个原始目录各传一次 `--raw-dir`。训练顺序文件、日志和 checkpoint 写入 `--work-dir`。目录结构、离线训练和恢复命令见 [PRISM 40% 训练指南](experiments/prism/top40/README.md)。
 
 ## 从一份标签开始训练
 
