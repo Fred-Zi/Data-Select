@@ -40,6 +40,20 @@ CUDA_VISIBLE_DEVICES=0,1,2,3 NPROC_PER_NODE=4 bash scripts/train_sft.sh \
 
 通用 SFT 默认学习率为 1e-4、上下文上限 32,768、LoRA rank 16、alpha 32、单卡微批 1、梯度累积 16，仅监督最后一轮回答。各方法的历史训练设置保存在各自分支的 `experiments/`。
 
+### 按长度动态组批
+
+已有 PRISM 30% VinciCoder 的 `train.jsonl` 时，将 `DATA_DIR` 设为其所在目录。下面的双卡示例每次更新使用 16 条样本。
+
+```bash
+CUDA_VISIBLE_DEVICES=0,1 NPROC_PER_NODE=2 bash scripts/train_sft.sh \
+  --data-dir "$DATA_DIR" --model "$MODEL" --output-dir runs/prism30-vinci-dynamic \
+  --batch-size 8 --grad-accum 1 --dynamic-batch 8192
+```
+
+`--batch-size` 控制每卡每个逻辑批次的样本数。`--dynamic-batch 8192` 按图文编码后的长度，把连续样本拆成更小的微批。每次前向的预算按“最长序列 × 样本数”计算，多卡采用共同的微批边界。单条超过预算的样本独自计算，仍受原有 `--max-length` 限制。若显存压力大，可以把预算降到 4096；即使单条运行也可能超过显存。
+
+单独写 `--dynamic-batch` 使用 8192 tokens 的预算。通用入口在动态模式下默认每卡逻辑批次为 8，默认积累步数为 `max(1, 16 // batch_size)`。从已有 checkpoint 启用动态组批时，显式沿用原来的进程数、`--batch-size` 和 `--grad-accum`，这样优化器步数和数据游标仍然对应。改变物理微批可能改变 dropout 的随机结果。
+
 ## 从标签单独准备数据
 
 在 `baseline/prism` 分支，以下命令从本地原始 Parquet 提取 PRISM 40% 的视觉 JanusCode 样本。把 `--raw-dir` 换成原始数据的实际路径。每份清单选择一个新建或空的输出目录。

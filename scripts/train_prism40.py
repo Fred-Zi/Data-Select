@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 from prepare_subset import read_manifest, sha256
+from train_sft import add_batch_options
 
 SCRIPTS = Path(__file__).resolve().parent
 LABELS = SCRIPTS.parent / 'selection-labels/prism'
@@ -187,6 +188,8 @@ def stage(args, source, parent, world, train=True):
     cmd = ['bash', str(SCRIPTS/'train_sft.sh'), '--dataset', str(epoch), '--output-dir', str(run),
            '--epochs', '1', '--prism-epoch', '--batch-size', str(args.batch_size),
            '--grad-accum', str(args.grad_accum)]
+    if args.dynamic_batch:
+        cmd += ['--dynamic-batch', str(args.dynamic_batch)]
     if args.model_dir:
         cmd += ['--model-dir', str(args.model_dir)]
     if args.cpu:
@@ -235,7 +238,7 @@ def main():
     selection.add_argument('--stage', choices=['all', 'vinci', 'janus'],
                            help='Run part of the sequential experiment. The Janus stage requires a completed Vinci run.')
     parser.add_argument('--limit', type=int, help='Smoke test using the first N labels of each source')
-    parser.add_argument('--batch-size', type=int, default=1, help='Samples per device per forward pass (default: 1)')
+    add_batch_options(parser)
     parser.add_argument('--grad-accum', type=int,
                         help='Gradient accumulation steps (default: max(1, 16 // (processes * batch-size)))')
     parser.add_argument('--model-dir', type=Path, help='Local Qwen3-VL base model (defaults to the pinned Hub model)')
@@ -245,6 +248,8 @@ def main():
     parser.add_argument('--print-command', action='store_true', help='Preview preparation and training for the selected sources')
     parser.add_argument('--cpu', action='store_true', help='Test with a small local model on CPU')
     args = parser.parse_args()
+    if args.batch_size is None:
+        args.batch_size = 8 if args.dynamic_batch else 1
     sources = {'vinci': SOURCES[:1], 'janus': SOURCES[1:]}.get(args.train_source or args.stage, SOURCES)
     args.work_dir = args.work_dir.resolve()
     if args.prepared_dir is not None:

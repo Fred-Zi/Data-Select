@@ -21,6 +21,12 @@ def positive(value):
     return result
 
 
+def add_batch_options(parser):
+    parser.add_argument('--batch-size', type=positive, help='Logical samples per device (default: 1, or 8 in dynamic mode)')
+    parser.add_argument('--dynamic-batch', nargs='?', const=8192, type=positive, metavar='TOKENS',
+                        help='Split each logical batch by padded token count. Default budget 8192; long singletons run alone.')
+
+
 def read_config(path):
     return json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
 
@@ -131,15 +137,23 @@ def train(args):
            '--max_grad_norm', '1', '--save_strategy', 'steps', '--save_steps', '500', '--save_total_limit', '2',
            '--eval_strategy', 'no', '--report_to', 'none', '--logging_steps', '10', '--seed', '42', '--data_seed', '42',
            '--dataloader_num_workers', '0', '--output_dir', str(output), '--add_version', 'false']
+    plugins = []
     if args.prism_epoch:
-        cmd += ['--external_plugins', str(SCRIPTS/'prism_epoch_optimizer.py'), '--optimizer', 'prism_epoch_adamw',
+        plugins.append(str(SCRIPTS/'prism_epoch_optimizer.py'))
+        cmd += ['--optimizer', 'prism_epoch_adamw',
                 '--dataset_shuffle', 'false', '--train_dataloader_shuffle', 'false']
     if args.max_steps:
-        cmd += ['--max_steps', str(args.max_steps), '--external_plugins', str(SCRIPTS/'one_epoch_guard.py'),
-                '--callbacks', 'one_epoch_guard']
+        plugins.append(str(SCRIPTS/'one_epoch_guard.py'))
+        cmd += ['--max_steps', str(args.max_steps), '--callbacks', 'one_epoch_guard']
+    if args.dynamic_batch:
+        plugins.append(str(SCRIPTS/'dynamic_microbatch.py'))
+    if plugins:
+        cmd += ['--external_plugins', *plugins]
     if resume:
         cmd += ['--resume_from_checkpoint', str(resume)]
     env = {'IMAGE_MIN_TOKEN_NUM': '64', 'IMAGE_MAX_TOKEN_NUM': '1024'}
+    if args.dynamic_batch:
+        env['DATA_SELECT_MICROBATCH_TOKENS'] = str(args.dynamic_batch)
     if args.local_only:
         env['HF_HUB_OFFLINE'] = '1'
     if args.cpu:
@@ -172,8 +186,8 @@ def main():
     parser.add_argument('--output-dir', type=Path, help='Fresh run directory (default: unique subdirectory of runs/)')
     parser.add_argument('--epochs', type=float, default=1, help='Fixed at one epoch')
     parser.add_argument('--learning-rate', type=float, default=1e-4)
-    parser.add_argument('--batch-size', type=positive, default=1, help='Samples per GPU')
-    parser.add_argument('--grad-accum', type=positive, default=16)
+    add_batch_options(parser)
+    parser.add_argument('--grad-accum', type=positive, help='Logical batches per update (default: 16, or max(1, 16 // batch-size) in dynamic mode)')
     parser.add_argument('--max-length', type=positive, default=32768)
     parser.add_argument('--max-steps', type=positive, help='Shorten training for a smoke test')
     parser.add_argument('--local-only', action='store_true', help='Offline training with a local model directory')
@@ -181,6 +195,10 @@ def main():
     parser.add_argument('--prism-epoch', action='store_true', help='Use an already ordered epoch and the historic PRISM schedule')
     parser.add_argument('--print-command', action='store_true', help='Print the resolved command without starting training')
     args = parser.parse_args()
+    if args.batch_size is None:
+        args.batch_size = 8 if args.dynamic_batch else 1
+    if args.grad_accum is None:
+        args.grad_accum = max(1, 16 // args.batch_size) if args.dynamic_batch else 16
     try:
         train(args)
     except (OSError, ValueError) as exc:

@@ -83,6 +83,8 @@ CUDA_VISIBLE_DEVICES=0,1,2,3 NPROC_PER_NODE=4 python scripts/train_prism40.py \
 
 每阶段更新数等于入选数除以有效 batch 后向上取整。末批从本轮洗牌后的开头取样补齐。例如单卡取 `--batch-size 2 --grad-accum 16` 时，有效 batch 为 32，VinciCoder 和 JanusCode 各更新 17,103 和 3,262 次，每个来源仍训练一轮。
 
+在上述命令末尾加 `--dynamic-batch 8192`，可按编码后图文的填充 token 数拆分每个逻辑批次。短样本可一同运行，超过预算的单条样本独自运行。省略 `--batch-size` 时，动态模式使用每卡 8 条的逻辑批次。需要维持原实验的有效 batch 时，请显式给出原有 `--batch-size` 和 `--grad-accum`。详见[动态组批说明](../../../README.md#按长度动态组批)。
+
 ### 使用 Hub 缓存
 
 若只有标签，训练命令可以同时省略 `--raw-dir` 和 `--prepared-dir`。这会沿用原来的自动准备流程，结果写到 `$WORK_DIR/prepared/<来源>/`。可加 `--cache-dir /path/to/huggingface/hub` 指定 Hub 缓存，缺少的固定版本分片会从 Hub 下载。
