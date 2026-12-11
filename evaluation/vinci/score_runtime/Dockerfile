@@ -20,8 +20,8 @@ RUN python -m pip install --no-cache-dir -r /tmp/scoring-requirements.txt \
 COPY --from=metric-assets /opt/vinci/ /opt/vinci/
 COPY web-indent.patch /build/web-indent.patch
 RUN patch -d /opt/vinci/Design2Code -p1 < /build/web-indent.patch
-COPY --chmod=0444 worker.py web_blocks.py /opt/runner/
-COPY --chmod=0444 web_screenshot.py /opt/vinci/Design2Code/Design2Code/metrics/screenshot_single.py
+COPY --chmod=0555 worker.py web_blocks.py /opt/runner/
+COPY --chmod=0555 web_screenshot.py /opt/vinci/Design2Code/Design2Code/metrics/screenshot_single.py
 ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TORCH_HOME=/opt/vinci/models/torch \
     PYTHONDONTWRITEBYTECODE=1 PYTHONHASHSEED=42 MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mpl \
     OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 HOME=/tmp HOME_VINCI=/opt/vinci \
