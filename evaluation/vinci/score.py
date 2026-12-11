@@ -55,15 +55,15 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def ensure_runtime():
-    """Build/reuse the offline worker image; return its immutable image ID."""
+def ensure_runtime(output_dir=None):
+    """Build/reuse the worker image, and verify the offline execution and mount permissions."""
     if sif := os.environ.get("VINCI_SCORER_SIF"):
         sif = Path(sif).expanduser().resolve(strict=True)
         if not shutil.which("apptainer"):
             raise RuntimeError("VINCI_SCORER_SIF requires the apptainer executable.")
         with sif.open("rb") as f:
             signature = hashlib.file_digest(f, "sha256").hexdigest()
-        return ("apptainer", str(sif), signature)
+        return check_runtime(("apptainer", str(sif), signature), output_dir)
     if not shutil.which("docker"):
         raise RuntimeError(
             "Install Docker and start its daemon, or set VINCI_SCORER_SIF. See evaluation/vinci/SCORING.md."
@@ -88,7 +88,7 @@ def ensure_runtime():
             )
         subprocess.run(["docker", "build", "-t", tag, str(RUNTIME)], check=True)
     image_id = subprocess.check_output(inspect, text=True).strip()
-    return ("docker", image_id, image_id)
+    return check_runtime(("docker", image_id, image_id), output_dir)
 
 
 def worker_file(path, size_limit):
@@ -198,6 +198,23 @@ def run_worker(runtime, work, split):
     return result, png
 
 
+def check_runtime(runtime, output_dir):
+    scratch = None
+    if output_dir is not None:
+        scratch = Path(output_dir).resolve() / "scratch"
+        scratch.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="vinci-preflight-", dir=scratch) as tmp:
+        work = Path(tmp)
+        (work / "response").write_text("smiles = 'C'\n")
+        (work / "truth").write_text("C")
+        metrics, _ = run_worker(runtime, work, "chem")
+        if metrics.get("python_and_valid") != 1 or metrics.get("tanimoto") != 1:
+            raise RuntimeError(
+                f"Scoring container failed its chemical reference check: {metrics}"
+            )
+    return runtime
+
+
 def native_metrics(split, rows):
     names = {
         "chart600": ("execution_rate", "low_l", "high_l"),
@@ -257,7 +274,7 @@ def score(inputs, out, splits, limit=None, *, runtime=None):
     out.mkdir(parents=True, exist_ok=True)
     with (out / ".scoring.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        _score(runtime or ensure_runtime(), inputs, out, splits, limit)
+        _score(runtime or ensure_runtime(out), inputs, out, splits, limit)
 
 
 def _score(runtime, inputs, out, splits, limit):

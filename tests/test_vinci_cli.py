@@ -50,6 +50,21 @@ class EvalCliTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'not found'):
             cli.model_path('/missing-test-vinci-model-dir', adapter=False)
 
+    def test_judge_only_resolves_chart_inputs_for_a_cached_run(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            modules = {name: Mock() for name in ('inputs', 'judge')}
+            args = [str(SCRIPT), '--phase', 'judge', '--inputs', str(root),
+                    '--output-dir', str(root / 'out')]
+            with patch.dict(os.environ, {}, clear=True), patch.dict(sys.modules, modules), \
+                 patch.object(sys, 'argv', args), patch.object(sys.stdin, 'isatty', return_value=False):
+                cli.main()
+            charts = ['chart600', 'chart1800']
+            modules['inputs'].prepare_inputs.assert_called_once_with(root.resolve(), charts)
+            called = modules['judge'].judge.call_args
+            self.assertEqual(called.args[2], charts)
+            self.assertFalse(called.kwargs['api_key'])
+
 
 if __name__ == '__main__':
     unittest.main()

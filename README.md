@@ -31,7 +31,7 @@ CUDA_VISIBLE_DEVICES=0 python -u scripts/eval_vinci.py \
 
 在同一命令末尾加 `--splits chart600 --limit 2` 可以先跑通两例，包括成功渲染后的裁判请求。正式评测去掉这两个选项即可。裁判将参考图和模型渲染图发给指定服务，每个成功渲染的 Chart 样本对应一次有效评分，两组合计最多 2,400 个样本。其他任务使用本地指标。可用 `--judge-model` 和 `--judge-base-url` 更换兼容服务。
 
-结果在 `metrics.csv` 和 `metrics.json`，逐例预测、评分和裁判回执也保存在同一输出目录。Chart High-L 按该分组全部样本汇总，模型渲染失败计零，API 错误留待重试。使用 Luna 的分数应注明裁判模型。此入口使用 Transformers 单条推理和固定解码参数，同一套入口适用于比较不同 checkpoint。
+结果在 `metrics.csv` 和 `metrics.json`，逐例预测、评分和裁判回执也保存在同一输出目录。Chart High-L 按该分组全部样本汇总，模型渲染失败计零，API 错误留待重试。报告 High-L 时请注明裁判模型。本分支使用 Transformers 单条推理，历史实验的部分任务使用 vLLM。比较不同 checkpoint 时，建议统一使用同一推理入口和裁判模型。
 
 单独准备测试数据可运行 `python scripts/eval_vinci.py --phase prepare`。已有测试数据可通过 `--inputs /path/to/inputs` 复用。计算节点和评分节点分开时，先用 `--phase generate` 生成，然后复制整个输出目录到评分节点，依次运行 `--phase score` 和 `--phase judge`，两步都传相同的 `--output-dir`、测试分组和样本限制。
 

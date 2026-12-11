@@ -2,7 +2,7 @@
 
 `all` 和 `score` 在第一次运行时会用 Docker 构建 CPU 评分镜像。Linux 主机需要能访问 Docker daemon，构建阶段需要联网获取 Debian 包、Python 包、Chromium、评测实现和权重。公开评测代码和模型文件的版本、下载地址及 SHA-256 见 [assets.json](score_runtime/assets.json)。其中 CLIP 和 AlexNet 三份权重合计约 2.31 GB，另外还需为镜像及构建缓存预留磁盘。后续在同一台机器上可以复用已有镜像。
 
-每条模型回复在一个独立的离线容器内执行。主机上只有该条样本的临时目录被挂载；评分容器使用 CPU，裁判 API 密钥由主机上的 `judge` 阶段读取。默认 Docker worker 使用两个 CPU 核，普通分片的内存上限为 8 GiB，网页评分上限为 32 GiB，以支持超长页面截图。`generate` 阶段可单独在 GPU 节点运行。
+`all` 会先在输出目录的 `scratch/` 下用一条参考 SMILES 验证容器权限和读写挂载，再开始模型推理。每条模型回复在一个独立的离线容器内执行。主机上只有该条样本的临时目录被挂载；评分容器使用 CPU，裁判 API 密钥由主机上的 `judge` 阶段读取。默认 Docker worker 使用两个 CPU 核，普通分片的内存上限为 8 GiB，网页评分上限为 32 GiB，以支持超长页面截图。`generate` 阶段可单独在 GPU 节点运行。
 
 ## 预先构建 Docker 镜像
 

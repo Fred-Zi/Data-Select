@@ -82,6 +82,10 @@ def parse_args():
         p.error('Provide both --base-model and --lora-ckpt for inference.')
     if args.phase in ('score', 'judge') and not args.output_dir:
         p.error(f'Use --output-dir to select the run to {args.phase}.')
+    if args.phase == 'judge':
+        args.splits = [split for split in args.splits if split.startswith('chart')]
+        if not args.splits:
+            p.error('--phase judge requires chart600 or chart1800.')
     return args
 
 
@@ -92,12 +96,12 @@ def main():
     poixe_key = os.environ.pop('POIXE_API_KEY', None) or ''
     needs_judge = args.phase in ('all', 'judge') and any(s.startswith('chart') for s in args.splits)
     key = args.api_key if args.api_key is not None else env_key or poixe_key
-    if needs_judge and not key:
-        if not sys.stdin.isatty():
-            raise ValueError('Set VINCI_JUDGE_API_KEY or POIXE_API_KEY for noninteractive Chart High-L judging.')
+    if needs_judge and not key and sys.stdin.isatty():
         key = getpass.getpass('Chart judge API key (hidden): ').strip()
         if not key:
             raise ValueError('Missing chart judge API key.')
+    elif needs_judge and not key and args.phase == 'all':
+        raise ValueError('Set VINCI_JUDGE_API_KEY or POIXE_API_KEY for noninteractive Chart High-L judging.')
     inputs = args.inputs.expanduser().resolve()
     if args.phase in ('all', 'generate'):
         base = model_path(args.base_model, adapter=False)
@@ -118,7 +122,7 @@ def main():
     runtime = None
     if args.phase == 'all':
         from score import ensure_runtime
-        runtime = ensure_runtime()
+        runtime = ensure_runtime(out)
         # Release GPU and CPU model memory before scoring. Only the parent needs the API key.
         cmd = [sys.executable, str(Path(__file__).resolve()), '--phase', 'generate',
                '--base-model', str(base), '--lora-ckpt', str(adapter), '--inputs', str(inputs),
