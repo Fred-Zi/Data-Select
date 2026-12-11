@@ -1,4 +1,41 @@
-# Data-Select
+# VinciCoder 评测
+
+这个分支在 Linux 上评测 Qwen3-VL 基座和已训练的 PEFT LoRA。一次运行会准备公开测试集，生成预测，在隔离的评分环境中执行本地指标，并使用 Poixe 的 `gpt-6-luna` 计算 ChartMimic High-L。输入只需基座、LoRA checkpoint 和裁判 API key。
+
+## 开始评测
+
+在已 clone 的仓库中运行。推理需要 Python 3.12 和一张支持 BF16 的 GPU，可以复用本仓库的训练环境。完整评分还需要 Docker，集群上可使用预先构建的 Apptainer 镜像。见[评分环境说明](evaluation/vinci/SCORING.md)。
+
+```bash
+git fetch origin
+git switch eval/vinci
+python -m pip install -r envs/eval.txt
+
+CUDA_VISIBLE_DEVICES=0 python -u scripts/eval_vinci.py \
+  --base-model /path/to/Qwen3-VL-8B-Instruct \
+  --lora-ckpt /path/to/prism30-vinci/checkpoint-N \
+  --api-key
+```
+
+把 `checkpoint-N` 换成本次 Vinci SFT 的实际轮末 checkpoint。脚本从终端隐藏读取 API key。Slurm 等非交互作业可以用 `VINCI_JUDGE_API_KEY` 或 `POIXE_API_KEY` 环境变量，并省略 `--api-key`。基座和 adapter 也可以是 Hugging Face 仓库 ID，支持 `owner/repo@revision`。模型需要与这份 LoRA 匹配。
+
+默认缓存目录是 `work/vinci-eval/inputs`，首次运行会下载所选测试集和评分依赖。脚本会打印结果目录，通常为 `runs/vinci-eval/<checkpoint名称>-<标识>/`。可传 `--output-dir runs/vinci-prism30` 指定目录。中断后重跑同一命令可继续。
+
+| 分组 | 样本数 | 指标 |
+| --- | ---: | --- |
+| `chart600`、`chart1800` | 600、1,800 | 各自计算执行率、四项低层指标的平均值、视觉裁判 High-L |
+| `svg` | 1,000 | UniSVG 低层、高层和综合分 |
+| `web` | 484 | Design2Code 四项布局指标平均值和去文字 CLIP |
+| `plot` | 100 | Image2Struct LaTeX 渲染成功率和 EMS |
+| `chem` | 128 | 生成程序执行成功且 SMILES 有效的比例、Tanimoto 相似度 |
+
+在同一命令末尾加 `--splits chart600 --limit 2` 可以先跑通两例，包括成功渲染后的裁判请求。正式评测去掉这两个选项即可。裁判将参考图和模型渲染图发给指定服务，每个成功渲染的 Chart 样本对应一次有效评分，两组合计最多 2,400 个样本。其他任务使用本地指标。可用 `--judge-model` 和 `--judge-base-url` 更换兼容服务。
+
+结果在 `metrics.csv` 和 `metrics.json`，逐例预测、评分和裁判回执也保存在同一输出目录。Chart High-L 按该分组全部样本汇总，模型渲染失败计零，API 错误留待重试。使用 Luna 的分数应注明裁判模型。此入口使用 Transformers 单条推理和固定解码参数，同一套入口适用于比较不同 checkpoint。
+
+单独准备测试数据可运行 `python scripts/eval_vinci.py --phase prepare`。已有测试数据可通过 `--inputs /path/to/inputs` 复用。计算节点和评分节点分开时，先用 `--phase generate` 生成，然后复制整个输出目录到评分节点，依次运行 `--phase score` 和 `--phase judge`，两步都传相同的 `--output-dir`、测试分组和样本限制。
+
+## 训练与选样
 
 本仓库提供 17 份压缩选样清单。用 `scripts/prepare_subset.py` 将一份清单还原为训练数据，用 `scripts/train_sft.sh` 在指定的数据和权重上做一轮 LoRA SFT。已有筛选结果时，直接执行训练命令即可。
 

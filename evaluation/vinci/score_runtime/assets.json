@@ -1,0 +1,102 @@
+{
+  "ChartMimic/chart2code/utils/evaluator/chart_type_evaluator.py": [
+    "https://raw.githubusercontent.com/ChartMimic/ChartMimic/92ba5b97b908c607f630c3ffbb5043de9de62b76/chart2code/utils/evaluator/chart_type_evaluator.py",
+    "aea742224a0c10e7db42d3157f6232a9c569d21a7e3db08c37cc9d0adbf981dc"
+  ],
+  "ChartMimic/chart2code/utils/evaluator/chart_type_evaluator_prefix.py": [
+    "https://raw.githubusercontent.com/ChartMimic/ChartMimic/92ba5b97b908c607f630c3ffbb5043de9de62b76/chart2code/utils/evaluator/chart_type_evaluator_prefix.py",
+    "002b735dea948115bf0f3155feb66f52e563b7266d8ae8c46a55311c496fd7fb"
+  ],
+  "ChartMimic/chart2code/utils/evaluator/color_evaluator.py": [
+    "https://raw.githubusercontent.com/ChartMimic/ChartMimic/92ba5b97b908c607f630c3ffbb5043de9de62b76/chart2code/utils/evaluator/color_evaluator.py",
+    "f5ffe4bfb43ed4324b2c44e8ef23b31ed2ac237650771f33fe93c1dd4a74e78c"
+  ],
+  "ChartMimic/chart2code/utils/evaluator/color_evaluator_prefix.py": [
+    "https://raw.githubusercontent.com/ChartMimic/ChartMimic/92ba5b97b908c607f630c3ffbb5043de9de62b76/chart2code/utils/evaluator/color_evaluator_prefix.py",
+    "c2b96e2674e628b066f0c227e105e70fd66d6f9164cc605c3effb36801f9f92c"
+  ],
+  "ChartMimic/chart2code/utils/evaluator/color_utils.py": [
+    "https://raw.githubusercontent.com/ChartMimic/ChartMimic/92ba5b97b908c607f630c3ffbb5043de9de62b76/chart2code/utils/evaluator/color_utils.py",
+    "f369f2c2761d5cff8adf74cf3b11db213f3797c7c5bb62053e0c8082c9ddf24a"
+  ],
+  "ChartMimic/chart2code/utils/evaluator/layout_evaluator.py": [
+    "https://raw.githubusercontent.com/ChartMimic/ChartMimic/92ba5b97b908c607f630c3ffbb5043de9de62b76/chart2code/utils/evaluator/layout_evaluator.py",
+    "6ea263096c51a754244d760e30ecaf4d2f1ec72e96d8dced6e0c077567e58792"
+  ],
+  "ChartMimic/chart2code/utils/evaluator/text_evaluator.py": [
+    "https://raw.githubusercontent.com/ChartMimic/ChartMimic/92ba5b97b908c607f630c3ffbb5043de9de62b76/chart2code/utils/evaluator/text_evaluator.py",
+    "0e1558800d789004e87fc1b88441e570d60532c260d56f6926de3c6b050ea9f9"
+  ],
+  "ChartMimic/eval_configs/global_config.py": [
+    "https://raw.githubusercontent.com/ChartMimic/ChartMimic/92ba5b97b908c607f630c3ffbb5043de9de62b76/eval_configs/global_config.py",
+    "71084fe07bf50904ba61d6b76e771f6f2c56ea842451f82b93b228af66fa291a"
+  ],
+  "Design2Code/Design2Code/metrics/visual_score.py": [
+    "https://raw.githubusercontent.com/NoviScl/Design2Code/7a575e4c33f417c4be5c64072b8f5798de0d0f99/Design2Code/metrics/visual_score.py",
+    "be04fc266b8a992f224afd11771d1f9b7ff9a30eefb3a9f65e8c6762115d1f54"
+  ],
+  "Design2Code/Design2Code/metrics/ocr_free_utils.py": [
+    "https://raw.githubusercontent.com/NoviScl/Design2Code/7a575e4c33f417c4be5c64072b8f5798de0d0f99/Design2Code/metrics/ocr_free_utils.py",
+    "8ac528d2ca702d316a4c4594dd5f58a78b9f9e76a1ca5daaf320f15355c4446f"
+  ],
+  "Design2Code/Design2Code/data_utils/dedup_post_gen.py": [
+    "https://raw.githubusercontent.com/NoviScl/Design2Code/7a575e4c33f417c4be5c64072b8f5798de0d0f99/Design2Code/data_utils/dedup_post_gen.py",
+    "9b9d6b8eb150dba575d6d322a9d997f24f4cbaef8d4a362379139b9bf56dc4e1"
+  ],
+  "Design2Code/Design2Code/prompting/gpt4v_utils.py": [
+    "https://raw.githubusercontent.com/NoviScl/Design2Code/7a575e4c33f417c4be5c64072b8f5798de0d0f99/Design2Code/prompting/gpt4v_utils.py",
+    "990271db57d4037ba040d5dc9eff909b34d38ee432a7485a7646d277a49421b5"
+  ],
+  "metrics/svg_eval.py": [
+    "https://raw.githubusercontent.com/Ryanlijinke/unisvg.github.io/9117dc28aa83123c6f50fc98aacabdd8772fc912/evaluation.py",
+    "e9225b03c8f39373dcc859cdff6ee4ed1601a317b5b68fb87c305cd31df0bd2c"
+  ],
+  "metrics/emd_utils.py": [
+    "https://raw.githubusercontent.com/stanford-crfm/helm/63754d05db6f874e41a395880fb573890a13e791/src/helm/benchmark/metrics/vision_language/emd_utils.py",
+    "9d5a90ee8a2c8ca8e1a51e583cfbcee2cb01f766c60a180e0ceb6ca8c6151295"
+  ],
+  "metrics/utils_latex.py": [
+    "https://raw.githubusercontent.com/stanford-crfm/helm/63754d05db6f874e41a395880fb573890a13e791/src/helm/benchmark/scenarios/vision_language/image2struct/utils_latex.py",
+    "8d6dff73addaeaedfd3c9189c3a94cf6921addd9c5f024206653cd65d1f4b1fb"
+  ],
+  "models/clip336/config.json": [
+    "https://huggingface.co/openai/clip-vit-large-patch14-336/resolve/ce19dc912ca5cd21c8a653c79e251e808ccabcd1/config.json",
+    "51b1c14aabcdf639c4a0370eeda1010b773bbe1df78319c7d0f5882c22ac0ac0"
+  ],
+  "models/clip336/merges.txt": [
+    "https://huggingface.co/openai/clip-vit-large-patch14-336/resolve/ce19dc912ca5cd21c8a653c79e251e808ccabcd1/merges.txt",
+    "f526393189112391ce6f9795d4695f704121ce452c3aad1f5335cc41337eba85"
+  ],
+  "models/clip336/preprocessor_config.json": [
+    "https://huggingface.co/openai/clip-vit-large-patch14-336/resolve/ce19dc912ca5cd21c8a653c79e251e808ccabcd1/preprocessor_config.json",
+    "d253881f65322dc546df59cf925a408e5538b8ecb5a1b496cdd36af9992686d4"
+  ],
+  "models/clip336/pytorch_model.bin": [
+    "https://huggingface.co/openai/clip-vit-large-patch14-336/resolve/ce19dc912ca5cd21c8a653c79e251e808ccabcd1/pytorch_model.bin",
+    "c6032c2e0caae3dc2d4fba35535fa6307dbb49df59c7e182b1bc4b3329b81801"
+  ],
+  "models/clip336/special_tokens_map.json": [
+    "https://huggingface.co/openai/clip-vit-large-patch14-336/resolve/ce19dc912ca5cd21c8a653c79e251e808ccabcd1/special_tokens_map.json",
+    "f8c0d6c39aee3f8431078ef6646567b0aba7f2246e9c54b8b99d55c22b707cbf"
+  ],
+  "models/clip336/tokenizer.json": [
+    "https://huggingface.co/openai/clip-vit-large-patch14-336/resolve/ce19dc912ca5cd21c8a653c79e251e808ccabcd1/tokenizer.json",
+    "b556ac8c99757ffb677208af34bc8c6721572114111a6e0aaf5fa69ff0b8d842"
+  ],
+  "models/clip336/tokenizer_config.json": [
+    "https://huggingface.co/openai/clip-vit-large-patch14-336/resolve/ce19dc912ca5cd21c8a653c79e251e808ccabcd1/tokenizer_config.json",
+    "83cef1a5979147985887a84eda9cb13bae5f3f5413c74c92360f310a35361755"
+  ],
+  "models/clip336/vocab.json": [
+    "https://huggingface.co/openai/clip-vit-large-patch14-336/resolve/ce19dc912ca5cd21c8a653c79e251e808ccabcd1/vocab.json",
+    "5047b556ce86ccaf6aa22b3ffccfc52d391ea4accdab9c2f2407da5b742d4363"
+  ],
+  "models/torch/hub/checkpoints/alexnet-owt-7be5be79.pth": [
+    "https://download.pytorch.org/models/alexnet-owt-7be5be79.pth",
+    "7be5be791159472b1fbf3c69796f7cb30dca7ad8466c2df70058c37116cdee02"
+  ],
+  "models/clip/ViT-B-32.pt": [
+    "https://openaipublic.azureedge.net/clip/models/40d365715913c9da98579312b702a82c18be219cc2a73407c4526f58eba950af/ViT-B-32.pt",
+    "40d365715913c9da98579312b702a82c18be219cc2a73407c4526f58eba950af"
+  ]
+}
