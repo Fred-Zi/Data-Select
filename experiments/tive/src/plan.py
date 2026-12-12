@@ -81,6 +81,7 @@ def select():
         for i in chosen:
             key,t=d.execute('select hex(key),task from samples where id=? and dev=0',(i,)).fetchone()
             f.write(f'{i}\t{key.lower()}\t{t}\n')
+    d.close()
     save(M/'selection.json',dict(N=len(order),K=len(chosen),tasks=ts,task_mean_gradient_norm=difficulty.tolist(),allocation=alloc.tolist(),
             selection_sha256=hashfile(M/'final.npy'),scores_sha256=hashfile(R/'results/instance_scores.npz')))
 if __name__=='__main__':

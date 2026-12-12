@@ -63,9 +63,10 @@ def seed():
     random.seed(42);np.random.seed(42);torch.manual_seed(42);torch.cuda.manual_seed_all(42)
 def init(stage):
     seed()
-    p=AutoProcessor.from_pretrained('models',local_files_only=True,use_fast=True)
+    model_dir=os.environ.get('TIVE_MODEL_DIR', 'models')
+    p=AutoProcessor.from_pretrained(model_dir,local_files_only=True,use_fast=True)
     p.image_processor.size={'shortest_edge':65536,'longest_edge':1048576}
-    base=Qwen3VLForConditionalGeneration.from_pretrained('models',dtype=torch.bfloat16,device_map={'':'cuda:0'},attn_implementation='sdpa',local_files_only=True)
+    base=Qwen3VLForConditionalGeneration.from_pretrained(model_dir,dtype=torch.bfloat16,device_map={'':'cuda:0'},attn_implementation='sdpa',local_files_only=True)
     base.config.use_cache=False
     matcher=r'model\.language_model\.layers\.\d+\.(self_attn\.(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))'
     if stage=='features' or stage=='dev':
@@ -89,11 +90,11 @@ def init(stage):
     return p,model,base
 def waitfile(path):
     while not path.is_file():time.sleep(3)
-def main(stage):
+def main(stage, block_reader=None):
     cfg=json.loads(Path('configs/run.json').read_text())
     orderpath=Path('manifests')/(stage+'.npy')
     order=np.load(orderpath);blocks=math.ceil(len(order)/128);params_sha=sha(orderpath)
-    dest=Path('outputs')/stage;dest.mkdir(parents=True,exist_ok=True)
+    dest=Path('results' if block_reader else 'outputs')/stage;dest.mkdir(parents=True,exist_ok=True)
     ack=Path('acks')/stage;ack.mkdir(parents=True,exist_ok=True)
     finished=dest/'done.json'
     if finished.exists():assert json.loads(finished.read_text())['order']==params_sha;return
@@ -122,8 +123,13 @@ def main(stage):
     for block in range(first,blocks):
         name=f'{block:06d}';record=dest/(name+('.npz' if stage=='features' else '.json'));receipt=ack/(name+'.json')
         if not train and receipt.exists():continue
-        inp=Path('inbox')/stage/(name+'.pack');waitfile(inp)
-        expected=order[block*128:(block+1)*128];items=list(unpack(inp));assert np.array_equal(expected,[i for i,_,_ in items])
+        expected=order[block*128:(block+1)*128]
+        if block_reader is None:
+            inp=Path('inbox')/stage/(name+'.pack');waitfile(inp)
+            items=list(unpack(inp))
+        else:
+            items=list(block_reader(expected))
+        assert np.array_equal(expected,[i for i,_,_ in items])
         start=time.monotonic();events=[];grads=[];norms=[]
         if train:
             for j in range(0,len(items),16):

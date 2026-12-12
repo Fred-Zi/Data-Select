@@ -1,0 +1,10 @@
+# Install the pinned CUDA build of torch and torchvision before these packages.
+accelerate==1.7.0
+huggingface-hub==0.34.4
+numpy==1.26.4
+peft==0.15.2
+pillow==11.0.0
+pyarrow==21.0.0
+tokenizers==0.22.2
+traker==0.3.2
+transformers==4.57.3

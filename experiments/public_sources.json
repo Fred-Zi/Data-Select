@@ -1,0 +1,579 @@
+{
+  "sources": {
+    "janus": [
+      "QiushiSun/JanusCode-800K",
+      "85d0a762853d98ddeca92e2de64189063809c010"
+    ],
+    "vinci": [
+      "DocTron-Hub/VinciCoder-1.6M-SFT",
+      "974a038fb6f695e7a935112d4df430926fc468b3"
+    ]
+  },
+  "shards": [
+    {
+      "pool": "janus",
+      "shard_path": "data/manim-00000-of-00001.parquet",
+      "nrows": 8316,
+      "size": 9511967,
+      "sha256": "c096d32a9a49bdaf8c00fffd252f1dec3ac9924f4539f477086128102d7e5ee3"
+    },
+    {
+      "pool": "janus",
+      "shard_path": "data/wolfram-00000-of-00001.parquet",
+      "nrows": 11189,
+      "size": 16967174,
+      "sha256": "19b7ad72599b46e860eb25360e3db3b693b2af8630b16bb068146b154eba4ca6"
+    },
+    {
+      "pool": "janus",
+      "shard_path": "data/svg-00000-of-00001.parquet",
+      "nrows": 19992,
+      "size": 61273651,
+      "sha256": "e1922c4ef84957520b737eb2b207f9fe2e65277990a5f0ddd1368a5040954e5e"
+    },
+    {
+      "pool": "janus",
+      "shard_path": "data/python_chart-00000-of-00002.parquet",
+      "nrows": 140783,
+      "size": 208208855,
+      "sha256": "d64bdac277c4e02a47059314af8d78dd8aa5c3626133a4eb752cf158c3a020e9"
+    },
+    {
+      "pool": "vinci",
+      "shard_path": "plot2code_graphic.parquet",
+      "nrows": 26968,
+      "size": 290765744,
+      "sha256": "5295273dbd88a71d1d641b40ecf9440be4e2ebc41aa1942514c4b6786531a225"
+    },
+    {
+      "pool": "vinci",
+      "shard_path": "plot2code_mmd.parquet",
+      "nrows": 12896,
+      "size": 295190479,
+      "sha256": "4bf5bd76ac0b5f81bf2ecf6b7e75790cccdcc3e0cdb4d6471bc86b8adf7216ef"
+    },
+    {
+      "pool": "vinci",
+      "shard_path": "plot2code_circuit.parquet",
+      "nrows": 10470,
+      "size": 377037998,
+      "sha256": "280c10af3e14e5a29a3e76fa6f450e1c3b5f85f0ba69e7340b9d2e43bec9dbeb"
+    },
+    {
+      "pool": "vinci",
+      "shard_path": "plot2code_molecule.parquet",
+      "nrows": 51268,
+      "size": 723807693,
+      "sha256": "e7eda972a367040c384db3660f6ca827c22affd38d4aab23ef3f61e81b47dba0"
+    },
+    {
+      "pool": "vinci",
+      "shard_path": "img2svg_refine.parquet",
+      "nrows": 103746,
+      "size": 1039397991,
+      "sha256": "f08fa0c72384fd67e18fb68ce034626fef41562056b47dcad06e0a1d0f5c5a08"
+    },
+    {
+      "pool": "vinci",
+      "shard_path": "img2latex_1.parquet",
+      "nrows": 107671,
+      "size": 1373120732,
+      "sha256": "c01470a88c084da30bd10c526ac2797218acbb52c200bdb9e7d6efa345d8b819"
+    },
+    {
+      "pool": "janus",
+      "shard_path": "data/demo-00000-of-00004.parquet",
+      "nrows": 54888,
+      "size": 2033213065,
+      "sha256": "d0109b98bcb1b90c964a4d0d3f40efa9a8bb0806b92c2a4d6019f66e90808ea8"
+    },
+    {
+      "pool": "janus",
+      "shard_path": "data/demo-00003-of-00004.parquet",
+      "nrows": 54888,
+      "size": 2381488879,
+      "sha256": "89fb0dcbfefd572e3e50257b67a0a4056d1e12160af27fa4f9c43e5436b9624e"
+    },
+    {
+      "pool": "janus",
+      "shard_path": "data/web_edit-00000-of-00003.parquet",
+      "nrows": 23049,
+      "size": 2827159130,
+      "sha256": "a3dffbf73fc584972b295fff8f60478ba7401148d41ee86027139c7e80f41fbf"
+    },
+    {
+      "pool": "janus",
+      "shard_path": "data/demo-00001-of-00004.parquet",
+      "nrows": 54888,
+      "size": 2862110136,
+      "sha256": "17455b0726565ddf25b8bf9d534f50de9c885fc09d2c1bfbd365246c7610c0e5"
+    },
+    {
+      "pool": "janus",
+      "shard_path": "data/web_edit-00001-of-00003.parquet",
+      "nrows": 23049,
+      "size": 3039007450,
+      "sha256": "544c861999ba6c9be1ef91d6bee9038a82807059687c4c8a0756f350185b8ed1"
+    },
+    {
+      "pool": "vinci",
+      "shard_path": "web2html_refine.parquet",
+      "nrows": 92281,
+      "size": 3504164346,
+      "sha256": "385bdd1ea7b49a2b203063841e8053f11e62535ddd969e6e8cdc7ee3e6667d38"
+    },
+    {
+      "pool": "janus",
+      "shard_path": "data/web_edit-00002-of-00003.parquet",
+      "nrows": 23049,
+      "size": 3848341576,
+      "sha256": "64d1dac1aa15fface988215d1eb633ca24387225fd87551a377d1b88b97cbaf1"
+    },
+    {
+      "pool": "vinci",
+      "shard_path": "img2svg_1.parquet",
+      "nrows": 359649,
+      "size": 4016072776,
+      "sha256": "c138403895e4498e9d00b9e4c232685bcd075ab3b07c628d9c80c6c31d079c69"
+    },
+    {
+      "pool": "vinci",
+      "shard_path": "plot2code_table.parquet",
+      "nrows": 32087,
+      "size": 4101854988,
+      "sha256": "fc9dfad6db25842fbabd020895e3fe359025553aa4e413361ffae788d8685c5a"
+    },
+    {
+      "pool": "janus",
+      "shard_path": "data/web_generate-00008-of-00010.parquet",
+      "nrows": 19334,
+      "size": 4389940932,
+      "sha256": "27c54b7bffbbe12ce971beef47154111b78f876a4d49291b99461008d41b9ccd"
+    },
+    {
+      "pool": "janus",
+      "shard_path": "data/web_generate-00001-of-00010.parquet",
+      "nrows": 19334,
+      "size": 4409453663,
+      "sha256": "189b882d769f42079f861de8f8fb347e9f3d7c3a05f8228641ca2d46011863e0"
+    },
+    {
+      "pool": "janus",
+      "shard_path": "data/web_generate-00000-of-00010.parquet",
+      "nrows": 19334,
+      "size": 4414839757,
+      "sha256": "ac1989fdfbffb05f297266f55848b81df6e3e9131c34f5a0dca909fe1a9d588a"
+    },
+    {
+      "pool": "janus",
+      "shard_path": "data/web_generate-00005-of-00010.parquet",
+      "nrows": 19334,
+      "size": 4415021361,
+      "sha256": "b216ae7bdfeda1b93dc4199e8578936369fc5cc887c4004152fec7e751044622"
+    },
+    {
+      "pool": "janus",
+      "shard_path": "data/web_generate-00004-of-00010.parquet",
+      "nrows": 19334,
+      "size": 4425505465,
+      "sha256": "fd0ef321a4ef3e9287274b0d26caff0e2d961b430933597402f6cadca8a9b0c1"
+    },
+    {
+      "pool": "janus",
+      "shard_path": "data/web_generate-00006-of-00010.parquet",
+      "nrows": 19334,
+      "size": 4446593092,
+      "sha256": "2fbf7a6130b00d1657f67c465b383f53ed787a9d49254412cf86841f22b3d4f5"
+    },
+    {
+      "pool": "janus",
+      "shard_path": "data/web_generate-00007-of-00010.parquet",
+      "nrows": 19334,
+      "size": 4456416193,
+      "sha256": "05ec65ef3fd3d18c274c21091d2c9cebe5178d6a19594e7c04ed1be0a7c9859c"
+    },
+    {
+      "pool": "janus",
+      "shard_path": "data/web_generate-00009-of-00010.parquet",
+      "nrows": 19334,
+      "size": 4466543408,
+      "sha256": "f591d082670c36fd488ae549cb7fd484251a29113180687a7737a1683fc25ca7"
+    },
+    {
+      "pool": "janus",
+      "shard_path": "data/web_generate-00003-of-00010.parquet",
+      "nrows": 19334,
+      "size": 4478900397,
+      "sha256": "af8cb84596cc43b9644e6b6cbac37f0f4eecfc3ee02a2231ab9cebc4ae25127c"
+    },
+    {
+      "pool": "janus",
+      "shard_path": "data/web_generate-00002-of-00010.parquet",
+      "nrows": 19334,
+      "size": 4483548599,
+      "sha256": "524ad1c05ef937ee7f8844893f62745a6fc2e04541232da47a694fe4391a9ec8"
+    },
+    {
+      "pool": "janus",
+      "shard_path": "data/python_chart-00001-of-00002.parquet",
+      "nrows": 140782,
+      "size": 4784110113,
+      "sha256": "84b1be61b2297b5677ce8ae6d5e1ac2fc37da5645647553a48ff24a0ae7acaba"
+    },
+    {
+      "pool": "janus",
+      "shard_path": "data/demo-00002-of-00004.parquet",
+      "nrows": 54888,
+      "size": 5248129811,
+      "sha256": "6cab5aefedf6aefa2b287b812f7b0edf93794cefa96c6e5a1349f237211ab7f0"
+    },
+    {
+      "pool": "vinci",
+      "shard_path": "plot2code_diagram.parquet",
+      "nrows": 34960,
+      "size": 6430980440,
+      "sha256": "c507f9854ab955844ae466842d573a2ced9bdeef125394912d3f1b7e07417194"
+    },
+    {
+      "pool": "vinci",
+      "shard_path": "web2html_1.parquet",
+      "nrows": 200061,
+      "size": 6795236501,
+      "sha256": "4c772b6d7d992ab14ba0dd2d8ee60e0d5252beb5e4516abc61d1935a0c88f5c0"
+    },
+    {
+      "pool": "vinci",
+      "shard_path": "chart2code_1.parquet",
+      "nrows": 210137,
+      "size": 10192123687,
+      "sha256": "38470258bc6829309800ae36b3890e0b0d6dfe31a3d698f08d0112f573549eab"
+    },
+    {
+      "pool": "vinci",
+      "shard_path": "chart2code_2.parquet",
+      "nrows": 102510,
+      "size": 10679206921,
+      "sha256": "b3f25a8841a243a1e00bbc6d57447b0eea66f2f599b3bb28ca50e26a629523bf"
+    },
+    {
+      "pool": "vinci",
+      "shard_path": "web2html_2.parquet",
+      "nrows": 63277,
+      "size": 12297042525,
+      "sha256": "844102cc50d09519c08bd0a80f88c11ce2cc35d96f6cc6c79bb7764e95cb4096"
+    },
+    {
+      "pool": "vinci",
+      "shard_path": "chart2code_refine.parquet",
+      "nrows": 100000,
+      "size": 12921873292,
+      "sha256": "f9e935557edb11e2731b5ddebbda0180f5cb2df41bd9ee594559a9d88a29035f"
+    }
+  ],
+  "vinci_arrow_rows": {
+    "data-00000-of-00160.arrow": 9425,
+    "data-00001-of-00160.arrow": 9425,
+    "data-00002-of-00160.arrow": 9425,
+    "data-00003-of-00160.arrow": 9425,
+    "data-00004-of-00160.arrow": 9425,
+    "data-00005-of-00160.arrow": 9425,
+    "data-00006-of-00160.arrow": 9425,
+    "data-00007-of-00160.arrow": 9425,
+    "data-00008-of-00160.arrow": 9425,
+    "data-00009-of-00160.arrow": 9425,
+    "data-00010-of-00160.arrow": 9425,
+    "data-00011-of-00160.arrow": 9425,
+    "data-00012-of-00160.arrow": 9425,
+    "data-00013-of-00160.arrow": 9425,
+    "data-00014-of-00160.arrow": 9425,
+    "data-00015-of-00160.arrow": 9425,
+    "data-00016-of-00160.arrow": 9425,
+    "data-00017-of-00160.arrow": 9425,
+    "data-00018-of-00160.arrow": 9425,
+    "data-00019-of-00160.arrow": 9425,
+    "data-00020-of-00160.arrow": 9425,
+    "data-00021-of-00160.arrow": 9425,
+    "data-00022-of-00160.arrow": 9425,
+    "data-00023-of-00160.arrow": 9425,
+    "data-00024-of-00160.arrow": 9425,
+    "data-00025-of-00160.arrow": 9425,
+    "data-00026-of-00160.arrow": 9425,
+    "data-00027-of-00160.arrow": 9425,
+    "data-00028-of-00160.arrow": 9425,
+    "data-00029-of-00160.arrow": 9425,
+    "data-00030-of-00160.arrow": 9425,
+    "data-00031-of-00160.arrow": 9425,
+    "data-00032-of-00160.arrow": 9425,
+    "data-00033-of-00160.arrow": 9425,
+    "data-00034-of-00160.arrow": 9425,
+    "data-00035-of-00160.arrow": 9425,
+    "data-00036-of-00160.arrow": 9425,
+    "data-00037-of-00160.arrow": 9425,
+    "data-00038-of-00160.arrow": 9425,
+    "data-00039-of-00160.arrow": 9425,
+    "data-00040-of-00160.arrow": 9425,
+    "data-00041-of-00160.arrow": 9425,
+    "data-00042-of-00160.arrow": 9425,
+    "data-00043-of-00160.arrow": 9425,
+    "data-00044-of-00160.arrow": 9425,
+    "data-00045-of-00160.arrow": 9425,
+    "data-00046-of-00160.arrow": 9425,
+    "data-00047-of-00160.arrow": 9425,
+    "data-00048-of-00160.arrow": 9425,
+    "data-00049-of-00160.arrow": 9425,
+    "data-00050-of-00160.arrow": 9425,
+    "data-00051-of-00160.arrow": 9425,
+    "data-00052-of-00160.arrow": 9425,
+    "data-00053-of-00160.arrow": 9425,
+    "data-00054-of-00160.arrow": 9425,
+    "data-00055-of-00160.arrow": 9425,
+    "data-00056-of-00160.arrow": 9425,
+    "data-00057-of-00160.arrow": 9425,
+    "data-00058-of-00160.arrow": 9425,
+    "data-00059-of-00160.arrow": 9425,
+    "data-00060-of-00160.arrow": 9425,
+    "data-00061-of-00160.arrow": 9425,
+    "data-00062-of-00160.arrow": 9425,
+    "data-00063-of-00160.arrow": 9425,
+    "data-00064-of-00160.arrow": 9425,
+    "data-00065-of-00160.arrow": 9425,
+    "data-00066-of-00160.arrow": 9425,
+    "data-00067-of-00160.arrow": 9425,
+    "data-00068-of-00160.arrow": 9425,
+    "data-00069-of-00160.arrow": 9425,
+    "data-00070-of-00160.arrow": 9425,
+    "data-00071-of-00160.arrow": 9425,
+    "data-00072-of-00160.arrow": 9425,
+    "data-00073-of-00160.arrow": 9425,
+    "data-00074-of-00160.arrow": 9425,
+    "data-00075-of-00160.arrow": 9425,
+    "data-00076-of-00160.arrow": 9425,
+    "data-00077-of-00160.arrow": 9425,
+    "data-00078-of-00160.arrow": 9425,
+    "data-00079-of-00160.arrow": 9425,
+    "data-00080-of-00160.arrow": 9425,
+    "data-00081-of-00160.arrow": 9425,
+    "data-00082-of-00160.arrow": 9425,
+    "data-00083-of-00160.arrow": 9425,
+    "data-00084-of-00160.arrow": 9425,
+    "data-00085-of-00160.arrow": 9425,
+    "data-00086-of-00160.arrow": 9425,
+    "data-00087-of-00160.arrow": 9425,
+    "data-00088-of-00160.arrow": 9425,
+    "data-00089-of-00160.arrow": 9425,
+    "data-00090-of-00160.arrow": 9425,
+    "data-00091-of-00160.arrow": 9425,
+    "data-00092-of-00160.arrow": 9425,
+    "data-00093-of-00160.arrow": 9425,
+    "data-00094-of-00160.arrow": 9425,
+    "data-00095-of-00160.arrow": 9425,
+    "data-00096-of-00160.arrow": 9425,
+    "data-00097-of-00160.arrow": 9425,
+    "data-00098-of-00160.arrow": 9425,
+    "data-00099-of-00160.arrow": 9425,
+    "data-00100-of-00160.arrow": 9425,
+    "data-00101-of-00160.arrow": 9425,
+    "data-00102-of-00160.arrow": 9425,
+    "data-00103-of-00160.arrow": 9425,
+    "data-00104-of-00160.arrow": 9425,
+    "data-00105-of-00160.arrow": 9425,
+    "data-00106-of-00160.arrow": 9425,
+    "data-00107-of-00160.arrow": 9425,
+    "data-00108-of-00160.arrow": 9425,
+    "data-00109-of-00160.arrow": 9425,
+    "data-00110-of-00160.arrow": 9425,
+    "data-00111-of-00160.arrow": 9425,
+    "data-00112-of-00160.arrow": 9425,
+    "data-00113-of-00160.arrow": 9425,
+    "data-00114-of-00160.arrow": 9425,
+    "data-00115-of-00160.arrow": 9425,
+    "data-00116-of-00160.arrow": 9425,
+    "data-00117-of-00160.arrow": 9425,
+    "data-00118-of-00160.arrow": 9425,
+    "data-00119-of-00160.arrow": 9425,
+    "data-00120-of-00160.arrow": 9425,
+    "data-00121-of-00160.arrow": 9425,
+    "data-00122-of-00160.arrow": 9425,
+    "data-00123-of-00160.arrow": 9425,
+    "data-00124-of-00160.arrow": 9425,
+    "data-00125-of-00160.arrow": 9425,
+    "data-00126-of-00160.arrow": 9425,
+    "data-00127-of-00160.arrow": 9425,
+    "data-00128-of-00160.arrow": 9425,
+    "data-00129-of-00160.arrow": 9425,
+    "data-00130-of-00160.arrow": 9425,
+    "data-00131-of-00160.arrow": 9425,
+    "data-00132-of-00160.arrow": 9425,
+    "data-00133-of-00160.arrow": 9425,
+    "data-00134-of-00160.arrow": 9425,
+    "data-00135-of-00160.arrow": 9425,
+    "data-00136-of-00160.arrow": 9425,
+    "data-00137-of-00160.arrow": 9425,
+    "data-00138-of-00160.arrow": 9425,
+    "data-00139-of-00160.arrow": 9425,
+    "data-00140-of-00160.arrow": 9425,
+    "data-00141-of-00160.arrow": 9424,
+    "data-00142-of-00160.arrow": 9424,
+    "data-00143-of-00160.arrow": 9424,
+    "data-00144-of-00160.arrow": 9424,
+    "data-00145-of-00160.arrow": 9424,
+    "data-00146-of-00160.arrow": 9424,
+    "data-00147-of-00160.arrow": 9424,
+    "data-00148-of-00160.arrow": 9424,
+    "data-00149-of-00160.arrow": 9424,
+    "data-00150-of-00160.arrow": 9424,
+    "data-00151-of-00160.arrow": 9424,
+    "data-00152-of-00160.arrow": 9424,
+    "data-00153-of-00160.arrow": 9424,
+    "data-00154-of-00160.arrow": 9424,
+    "data-00155-of-00160.arrow": 9424,
+    "data-00156-of-00160.arrow": 9424,
+    "data-00157-of-00160.arrow": 9424,
+    "data-00158-of-00160.arrow": 9424,
+    "data-00159-of-00160.arrow": 9424
+  },
+  "vinci_partitions": {
+    "revision": "974a038fb6f695e7a935112d4df430926fc468b3",
+    "repo": "DocTron-Hub/VinciCoder-1.6M-SFT",
+    "total_rows": 1507981,
+    "partitions": [
+      {
+        "file": "chart2code_1.parquet",
+        "rows": 210137,
+        "row_groups": 1,
+        "bytes": 10192123687,
+        "lfs_sha256": "38470258bc6829309800ae36b3890e0b0d6dfe31a3d698f08d0112f573549eab",
+        "global_start": 0,
+        "global_stop": 210137
+      },
+      {
+        "file": "chart2code_2.parquet",
+        "rows": 102510,
+        "row_groups": 1,
+        "bytes": 10679206921,
+        "lfs_sha256": "b3f25a8841a243a1e00bbc6d57447b0eea66f2f599b3bb28ca50e26a629523bf",
+        "global_start": 210137,
+        "global_stop": 312647
+      },
+      {
+        "file": "chart2code_refine.parquet",
+        "rows": 100000,
+        "row_groups": 1,
+        "bytes": 12921873292,
+        "lfs_sha256": "f9e935557edb11e2731b5ddebbda0180f5cb2df41bd9ee594559a9d88a29035f",
+        "global_start": 312647,
+        "global_stop": 412647
+      },
+      {
+        "file": "img2latex_1.parquet",
+        "rows": 107671,
+        "row_groups": 1,
+        "bytes": 1373120732,
+        "lfs_sha256": "c01470a88c084da30bd10c526ac2797218acbb52c200bdb9e7d6efa345d8b819",
+        "global_start": 412647,
+        "global_stop": 520318
+      },
+      {
+        "file": "img2svg_1.parquet",
+        "rows": 359649,
+        "row_groups": 1,
+        "bytes": 4016072776,
+        "lfs_sha256": "c138403895e4498e9d00b9e4c232685bcd075ab3b07c628d9c80c6c31d079c69",
+        "global_start": 520318,
+        "global_stop": 879967
+      },
+      {
+        "file": "img2svg_refine.parquet",
+        "rows": 103746,
+        "row_groups": 1,
+        "bytes": 1039397991,
+        "lfs_sha256": "f08fa0c72384fd67e18fb68ce034626fef41562056b47dcad06e0a1d0f5c5a08",
+        "global_start": 879967,
+        "global_stop": 983713
+      },
+      {
+        "file": "plot2code_circuit.parquet",
+        "rows": 10470,
+        "row_groups": 1,
+        "bytes": 377037998,
+        "lfs_sha256": "280c10af3e14e5a29a3e76fa6f450e1c3b5f85f0ba69e7340b9d2e43bec9dbeb",
+        "global_start": 983713,
+        "global_stop": 994183
+      },
+      {
+        "file": "plot2code_diagram.parquet",
+        "rows": 34960,
+        "row_groups": 1,
+        "bytes": 6430980440,
+        "lfs_sha256": "c507f9854ab955844ae466842d573a2ced9bdeef125394912d3f1b7e07417194",
+        "global_start": 994183,
+        "global_stop": 1029143
+      },
+      {
+        "file": "plot2code_graphic.parquet",
+        "rows": 26968,
+        "row_groups": 1,
+        "bytes": 290765744,
+        "lfs_sha256": "5295273dbd88a71d1d641b40ecf9440be4e2ebc41aa1942514c4b6786531a225",
+        "global_start": 1029143,
+        "global_stop": 1056111
+      },
+      {
+        "file": "plot2code_mmd.parquet",
+        "rows": 12896,
+        "row_groups": 1,
+        "bytes": 295190479,
+        "lfs_sha256": "4bf5bd76ac0b5f81bf2ecf6b7e75790cccdcc3e0cdb4d6471bc86b8adf7216ef",
+        "global_start": 1056111,
+        "global_stop": 1069007
+      },
+      {
+        "file": "plot2code_molecule.parquet",
+        "rows": 51268,
+        "row_groups": 1,
+        "bytes": 723807693,
+        "lfs_sha256": "e7eda972a367040c384db3660f6ca827c22affd38d4aab23ef3f61e81b47dba0",
+        "global_start": 1069007,
+        "global_stop": 1120275
+      },
+      {
+        "file": "plot2code_table.parquet",
+        "rows": 32087,
+        "row_groups": 1,
+        "bytes": 4101854988,
+        "lfs_sha256": "fc9dfad6db25842fbabd020895e3fe359025553aa4e413361ffae788d8685c5a",
+        "global_start": 1120275,
+        "global_stop": 1152362
+      },
+      {
+        "file": "web2html_1.parquet",
+        "rows": 200061,
+        "row_groups": 1,
+        "bytes": 6795236501,
+        "lfs_sha256": "4c772b6d7d992ab14ba0dd2d8ee60e0d5252beb5e4516abc61d1935a0c88f5c0",
+        "global_start": 1152362,
+        "global_stop": 1352423
+      },
+      {
+        "file": "web2html_2.parquet",
+        "rows": 63277,
+        "row_groups": 1,
+        "bytes": 12297042525,
+        "lfs_sha256": "844102cc50d09519c08bd0a80f88c11ce2cc35d96f6cc6c79bb7764e95cb4096",
+        "global_start": 1352423,
+        "global_stop": 1415700
+      },
+      {
+        "file": "web2html_refine.parquet",
+        "rows": 92281,
+        "row_groups": 1,
+        "bytes": 3504164346,
+        "lfs_sha256": "385bdd1ea7b49a2b203063841e8053f11e62535ddd969e6e8cdc7ee3e6667d38",
+        "global_start": 1415700,
+        "global_stop": 1507981
+      }
+    ],
+    "source_order": "saved dataset download_checksums order; repair prefix and adjacent rows independently verified",
+    "note": "Partition origin is task provenance, not an original project/URL lineage identifier"
+  }
+}

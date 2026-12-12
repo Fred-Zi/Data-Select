@@ -1,0 +1,15 @@
+{
+  "configs/base_lock.json": "1d6c92aedba6549a47600b219e79196afcacbffd7d8a712a275df6df203bb382",
+  "configs/run.json": "e6f477d10024a588385dfdc2960d13ba35a66f468cb94dc470f569c88cb6c3ba",
+  "adapters/warm/adapter_config.json": "14e2c17c3c14e9d5bd31cfff89d1bf0f37e81faa09d4351175c37b65b63aef53",
+  "adapters/warm/adapter_model.safetensors": "8ec3982e04676ef7dd4817820def7bb48a83d7f0bc942196d2adbecc34b3e994",
+  "manifests/plan.json": "61768ed6ead74bcc737cbc22bec10d077c305bafc05c537b3ec0c5868309eed2",
+  "manifests/pool.json": "142064ecfb73415cf316d03e4e194764e1bc56db96ba9086b8f5f9a74de51ac9",
+  "manifests/design.sqlite": "bb1577876603b23469ab00ef19713eb41f73f326cc912e51c99ce0aaf979f1dc",
+  "manifests/reference.npy": "43a292a9e6ee2870fc30317714aa1a39c5dc38dadc1a5000d911875573b013b2",
+  "manifests/features.npy": "d5cab6554750394138b9ca3bc3876611c687dc2b340789cc3bc9a798d253b5ea",
+  "manifests/reference_means.npy": "8274af2ce2af982ec5b32ef3079cea2bbed89a9e00e06f77f2e1ebb025b53b36",
+  "manifests/reference_vectors.npy": "93a7f0aae220f1012010ce1ab4d7222acf2278036183213811a28299941f2ff2",
+  "manifests/references.json": "bc08a29fd871fa78e689a16f3a33543e3e5b24216ec8e27e2fb1f56f1da3d397",
+  "manifests/matched_public_rows.tsv.gz": "0eeaac605a90c49e73891bb70feb67e71a97edc2d12139f3c39b6fbca9643622"
+}

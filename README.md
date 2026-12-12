@@ -1,4 +1,78 @@
-# Data-Select
+# 在新机器上续跑 TIVE 和 ICONS
+
+`migration/tive-icons` 随分支发布两种方法在 2026-12-12 约 23:00（北京时间）的断点。Git LFS 保存实际结果，13 个压缩包共 2.67 GiB，恢复后约 3.27 GiB。完整性清单逐文件记录 SHA-256。[断点清单](checkpoints/selection-state.json)
+
+| 方法 | 预热与参照 | 已完成的候选特征或评分 | 最终选样预算 |
+|---|---|---:|---:|
+| TIVE | 158,226 条预热完成，保留 warm LoRA | 65,408 / 1,977,834（511 / 15,452 块） | 197,783 |
+| ICONS | 85,857 条预热完成，保留 warm LoRA 与 5 组共 160 条参照梯度 | 132,224 / 1,717,148（1,033 / 13,416 块） | 171,715 |
+
+两种方法各自沿用原候选 ID、顺序、128 条的块边界和计算协议。此断点处两种方法均在全池评分阶段。正式标签会在各自的剩余块全部完成后生成。
+
+## 1. 下载断点
+
+在有 Git LFS 的 Linux 机器上执行。选择用于写入新进度的目录，恢复操作需要 Python 3.11 或以上。
+
+```bash
+git lfs install
+GIT_LFS_SKIP_SMUDGE=1 git clone --branch migration/tive-icons --single-branch https://github.com/Fred-Zi/Data-Select.git
+cd Data-Select
+git lfs pull --include='checkpoints/**'
+STATE="$PWD/work/selection"
+python3 scripts/migrate_selection_state.py restore --state-root "$STATE"
+```
+
+已有完整 clone 时先执行 `git fetch origin && git switch migration/tive-icons && git pull --ff-only`，再从 `git lfs pull` 开始。只跑一种方法时，可使用 `git lfs pull --include='checkpoints/icons/**'` 和 `restore --state-root "$STATE" --methods icons`，TIVE 同理。恢复脚本核验归档里的实际文件，并保留在新机器上已经算出的额外块。
+
+## 2. 准备选样环境和公开输入
+
+选样沿用历史运行的 Python 3.12、PyTorch 2.5.1+cu124、Transformers 4.57.3 和 fast_jl 0.1.3。使用装有 CUDA 12.4 Toolkit（含 nvcc）、兼容 C++ 编译器和 BF16 GPU 的节点。安装脚本编译当前环境所需的 CUDA 扩展。ICONS 通过 traker 0.3.2 调用投影器，TIVE 直接调用同一版本的 fast_jl CUDA 算子。两种方法各自的完整历史环境清单保存在对应实验目录。[TRAK 的编译环境说明](https://trak.readthedocs.io/en/latest/install.html)
+
+```bash
+python3.12 -m venv .venv-select
+source .venv-select/bin/activate
+bash scripts/setup_selection_env.sh
+
+STATE="$PWD/work/selection"
+DATA="$PWD/work/data"
+MODEL="$PWD/work/models/Qwen3-VL-8B-Instruct"
+python scripts/fetch_selection_inputs.py --data-root "$DATA" --model-dir "$MODEL"
+```
+
+下载脚本会复用并校验已有文件。两个公开数据集共 37 个 Parquet 分片，约 136.67 GiB，固定版本的基座约 16.34 GiB。已有本地文件时，可让 `DATA` 指向包含 `JanusCode-800K/data/*.parquet` 和 `VinciCoder-1.6M-SFT/*.parquet` 的目录，`MODEL` 指向训练时的原始基座。加 `--verify-only` 可完全离线检查。首次读取巨型 Vinci 分片时会在 `$DATA/.selection-cache` 构建可随机读取的本地缓存，两种方法共用。请为缓存和后续 TIVE 特征留出空间，仅 TIVE 全部 8,192 维 FP32 梯度就约 60 GiB。
+
+## 3. 单机多卡继续评分
+
+以下示例用四张卡跑一种方法。将 `METHOD` 改成 `icons` 即可运行另一种。若调度器已设置 `CUDA_VISIBLE_DEVICES`，请保留它的分配。
+
+```bash
+METHOD=tive
+python "experiments/$METHOD/run_local.py" --state-dir "$STATE/$METHOD" --status
+
+CUDA_VISIBLE_DEVICES=0,1,2,3 python -u "experiments/$METHOD/run_local.py" \
+  --state-dir "$STATE/$METHOD" --data-root "$DATA" --model-dir "$MODEL" \
+  --num-gpus 4
+```
+
+首次可在末尾加 `--max-blocks 4`，最多新增 4 块。每个进程在一张卡上载入完整的基座和对应的预热 LoRA，从不同缺失块开始。每张卡先用原先保存的结果核验投影一致性。重启时使用同一个方法的 `--state-dir`，完整块会跳过，中断块从已写入的样本继续，卡数可以变化。两种方法也可以分别设置 `CUDA_VISIBLE_DEVICES=0,1` 和 `CUDA_VISIBLE_DEVICES=2,3`，各用 `--num-gpus 2` 同时运行。
+
+## 4. 取出标签并训练
+
+选择结束后标签及其校验元数据位于 `$STATE/tive/selection-labels/tive.tsv.gz` 或 `$STATE/icons/selection-labels/icons.tsv.gz` 及旁边的 `metadata.json`。可继续使用对应实验的原始训练配置；方法细节和验证步骤见 [TIVE 指南](experiments/tive/README.md) 和 [ICONS 指南](experiments/icons/README.md)。
+
+要使用本仓库通用的单机四卡 SFT 入口，在**单独的训练环境**中安装 `envs/train.txt`，然后执行以下命令。此入口使用 ms-swift 的训练器配置，示例训练一轮，有效 batch 为 16。
+
+```bash
+METHOD=tive
+python scripts/prepare_subset.py --labels "$STATE/$METHOD/selection-labels/$METHOD.tsv.gz" \
+  --raw-dir "$DATA/JanusCode-800K" --raw-dir "$DATA/VinciCoder-1.6M-SFT" \
+  --output-dir "$STATE/prepared-$METHOD" --local-only
+CUDA_VISIBLE_DEVICES=0,1,2,3 NPROC_PER_NODE=4 bash scripts/train_sft.sh \
+  --dataset "$STATE/prepared-$METHOD/train.jsonl" --model-dir "$MODEL" \
+  --output-dir "runs/$METHOD-selected" --batch-size 1 --grad-accum 4
+```
+
+## Data-Select 通用选样标签
 
 用已有选样结果训练 Qwen3-VL。选一份标签清单，脚本就会从固定版本的 JanusCode 或 VinciCoder 下载涉及的 Parquet 分片，按清单顺序还原图文或纯文本对话，并启动语言侧 LoRA SFT。仓库随代码提供 15 份压缩标签，训练样本和权重由使用者下载。
 
