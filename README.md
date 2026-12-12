@@ -4,7 +4,7 @@
 
 ## 开始评测
 
-默认在 Linux 上直接评测，无需 Docker 或 Apptainer。推理可复用 Python 3.12 训练环境和一张支持 BF16 的 GPU。评分使用独立的 CPU Python 3.11 环境；评分节点需要能以普通用户运行 Bubblewrap（`bwrap`），并具备 TeX、Poppler 和 Chromium 所需的系统库。系统依赖与集群安装步骤见[原生环境安装说明](evaluation/vinci/NATIVE_SETUP.md)。
+默认在 Linux 上直接评测，无需 Docker 或 Apptainer。推理可复用 Python 3.12 训练环境和一张或多张支持 BF16 的 GPU。评分使用独立的 CPU Python 3.11 环境。评分节点需要能以普通用户运行 Bubblewrap（`bwrap`），并具备 TeX、Poppler 和 Chromium 所需的系统库。系统依赖与集群安装步骤见[原生环境安装说明](evaluation/vinci/NATIVE_SETUP.md)。
 
 ```bash
 git fetch origin
@@ -24,6 +24,34 @@ CUDA_VISIBLE_DEVICES=0 python -u scripts/eval_vinci.py \
 
 脚本会打印结果目录，通常为 `runs/vinci-eval/<checkpoint名称>-<标识>/`。可传 `--output-dir runs/vinci-prism30` 指定目录。已有预测时，沿用原输出目录即可续跑。切换评分环境会重新计算本地指标。
 
+### 多卡生成预测，换节点评分
+
+在 GPU 节点运行一次下面的命令。将基座和 LoRA 路径换成训练时实际使用的目录，`OUT` 指向两个阶段都能访问的位置。生成阶段无需 API key、Bubblewrap 或 TeX。
+
+```bash
+BASE=/path/to/Qwen3-VL-8B-Instruct
+LORA=/path/to/prism30-vinci/checkpoint-N
+OUT=runs/eval-prism30-vinci-b2
+
+CUDA_VISIBLE_DEVICES=0,1,2,3 python -u scripts/eval_vinci.py \
+  --phase generate --base-model "$BASE" --lora-ckpt "$LORA" \
+  --output-dir "$OUT" --num-gpus 4 --batch-size 2
+```
+
+`--num-gpus 4` 会在同一台机器的四张卡上各加载一份基座和 LoRA。`--batch-size 2` 表示每张卡一次最多推理两道不同的题，四卡合计最多八道。直接用 `python` 启动即可。若 Slurm 已设置 `CUDA_VISIBLE_DEVICES`，保留调度器分配的值，省略命令开头的变量赋值。默认设置是单卡、每批一题。SVG 使用三束采样，长输出会增加显存占用。
+
+小试可在生成命令末尾加 `--limit 4`，每个分组各保存前四条预测。如果限制落在一批中间，脚本会算完整批，只保存请求的题数，以便续跑时保持相同的组批。沿用同一基座、LoRA、输入、每卡 batch size 和输出目录重跑，可补齐剩余预测，卡数可以改变。沿用旧版预测目录时用 `--batch-size 1`。调节每卡 batch size 时请换输出目录，尤其是 SVG 的采样结果可能随组批改变。
+
+生成完成后，在评分节点的仓库根目录设置相同的 `OUT`，运行以下两步。如果两台机器没有共享存储，先复制完整输出目录（含隐藏文件）。如果用了自定义测试数据目录，两步都传入对应的 `--inputs`。小试评分也要带上生成时的 `--splits` 和 `--limit`。
+
+```bash
+OUT=runs/eval-prism30-vinci-b2
+python -u scripts/eval_vinci.py --phase score --output-dir "$OUT"
+python -u scripts/eval_vinci.py --phase judge --output-dir "$OUT" --api-key
+```
+
+### 测试集与指标
+
 | 分组 | 样本数 | 指标 |
 | --- | ---: | --- |
 | `chart600`、`chart1800` | 600、1,800 | 各自计算执行率、四项低层指标的平均值、视觉裁判 High-L |
@@ -34,9 +62,9 @@ CUDA_VISIBLE_DEVICES=0 python -u scripts/eval_vinci.py \
 
 在同一命令末尾加 `--splits chart600 --limit 2` 可以先跑通两例，包括成功渲染后的裁判请求。正式评测去掉这两个选项即可。裁判将参考图和模型渲染图发给指定服务，每个成功渲染的 Chart 样本对应一次有效评分，两组合计最多 2,400 个样本。其他任务使用本地指标。可用 `--judge-model` 和 `--judge-base-url` 更换兼容服务。
 
-结果在 `metrics.csv` 和 `metrics.json`，逐例预测、评分和裁判回执也保存在同一输出目录。Chart High-L 按该分组全部样本汇总，模型渲染失败计零，API 错误留待重试。报告 High-L 时请注明裁判模型。本分支使用 Transformers 单条推理，历史实验的部分任务使用 vLLM。比较不同 checkpoint 时，建议统一使用同一推理入口和裁判模型。
+结果在 `metrics.csv` 和 `metrics.json`，逐例预测、评分和裁判回执也保存在同一输出目录。Chart High-L 按该分组全部样本汇总，模型渲染失败计零，API 错误留待重试。报告 High-L 时请注明裁判模型。本分支使用 Transformers 推理，历史实验的部分任务使用 vLLM。比较不同 checkpoint 时，建议统一推理入口、每卡 batch size 和裁判模型。
 
-单独准备测试数据可运行 `python scripts/eval_vinci.py --phase prepare`。已有测试数据可通过 `--inputs /path/to/inputs` 复用。计算节点和评分节点分开时，先用 `--phase generate` 生成，然后复制整个输出目录到评分节点，依次运行 `--phase score` 和 `--phase judge`，两步都传相同的 `--output-dir`、测试分组和样本限制。
+单独准备测试数据可运行 `python scripts/eval_vinci.py --phase prepare`。已有测试数据可通过 `--inputs /path/to/inputs` 复用。
 
 ## 训练与选样
 

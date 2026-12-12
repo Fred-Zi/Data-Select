@@ -70,6 +70,10 @@ def parse_args():
     p.add_argument('--judge-base-url', default='https://api.poixe.com/v1',
                    help='OpenAI-compatible API root for Chart High-L')
     p.add_argument('--phase', choices=('all', 'prepare', 'generate', 'score', 'judge'), default='all')
+    p.add_argument('--num-gpus', type=positive, default=1,
+                   help='Number of visible GPUs for inference on one node (default: 1).')
+    p.add_argument('--batch-size', '--per-device-batch-size', type=positive, default=1,
+                   help='Maximum number of distinct inputs decoded together on each GPU (default: 1).')
     p.add_argument('--score-backend', choices=('native', 'docker', 'apptainer'),
                    help='Local metric runner. Default: native; an existing custom scorer image or SIF selects its engine.')
     p.add_argument('--native-dir', type=Path,
@@ -117,7 +121,8 @@ def main():
         validate_models(base, adapter)
         if args.output_dir is None:
             run_id = hashlib.sha256(f'{base}\n{adapter}'.encode()).hexdigest()[:10]
-            args.output_dir = Path('runs/vinci-eval') / f'{adapter.name}-{run_id}'
+            suffix = f'-b{args.batch_size}' if args.batch_size > 1 else ''
+            args.output_dir = Path('runs/vinci-eval') / f'{adapter.name}-{run_id}{suffix}'
         print(f'Base: {base}\nLoRA: {adapter}', flush=True)
     if args.phase != 'all':
         from inputs import prepare_inputs
@@ -135,13 +140,19 @@ def main():
         # Release GPU and CPU model memory before scoring. Only the parent needs the API key.
         cmd = [sys.executable, str(Path(__file__).resolve()), '--phase', 'generate',
                '--base-model', str(base), '--lora-ckpt', str(adapter), '--inputs', str(inputs),
-               '--output-dir', str(out), '--splits', *args.splits]
+               '--output-dir', str(out), '--num-gpus', str(args.num_gpus),
+               '--batch-size', str(args.batch_size), '--splits', *args.splits]
         if args.limit is not None:
             cmd += ['--limit', str(args.limit)]
         subprocess.run(cmd, check=True)
     elif args.phase == 'generate':
-        from generate import generate
-        generate(base, adapter, inputs, out, args.splits, args.limit)
+        if args.num_gpus == 1 and args.batch_size == 1:
+            from generate import generate
+            generate(base, adapter, inputs, out, args.splits, args.limit)
+        else:
+            from parallel_generate import generate_parallel
+            generate_parallel(base, adapter, inputs, out, args.splits, args.limit,
+                              num_gpus=args.num_gpus, batch_size=args.batch_size)
     if args.phase in ('all', 'score'):
         from score import score
         score(inputs, out, args.splits, args.limit, runtime=runtime)

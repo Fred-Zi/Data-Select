@@ -53,7 +53,7 @@ class EvalCliTest(unittest.TestCase):
             modules = {name: Mock() for name in ('inputs', 'score', 'judge')}
             args = [str(SCRIPT), '--base-model', str(base), '--lora-ckpt', str(ckpt),
                     '--inputs', str(root / 'inputs'), '--output-dir', str(root / 'out'),
-                    '--splits', 'chart600', '--limit', '1']
+                    '--splits', 'chart600', '--limit', '1', '--num-gpus', '4', '--batch-size', '2']
             def launch(cmd, *, check):
                 self.assertTrue(check)
                 self.assertNotIn('test-rubric-key', cmd)
@@ -61,6 +61,8 @@ class EvalCliTest(unittest.TestCase):
                 self.assertNotIn('POIXE_API_KEY', os.environ)
                 self.assertIn(str(ckpt), cmd)
                 self.assertIn('generate', cmd)
+                self.assertEqual(cmd[cmd.index('--num-gpus') + 1], '4')
+                self.assertEqual(cmd[cmd.index('--batch-size') + 1], '2')
             with patch.dict(os.environ, {'VINCI_JUDGE_API_KEY': 'test-rubric-key'}), \
                  patch.dict(sys.modules, modules), patch.object(sys, 'argv', args), \
                  patch.object(cli.subprocess, 'run', side_effect=launch) as child:
