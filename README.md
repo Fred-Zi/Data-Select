@@ -4,11 +4,12 @@
 
 ## 开始评测
 
-在已 clone 的仓库中运行。推理需要 Python 3.12 和一张支持 BF16 的 GPU，可以复用本仓库的训练环境。完整评分还需要 Docker，集群上可使用预先构建的 Apptainer 镜像。见[评分环境说明](evaluation/vinci/SCORING.md)。
+默认在 Linux 上直接评测，无需 Docker 或 Apptainer。推理可复用 Python 3.12 训练环境和一张支持 BF16 的 GPU。评分使用独立的 CPU Python 3.11 环境；评分节点需要能以普通用户运行 Bubblewrap（`bwrap`），并具备 TeX、Poppler 和 Chromium 所需的系统库。系统依赖与集群安装步骤见[原生环境安装说明](evaluation/vinci/NATIVE_SETUP.md)。
 
 ```bash
 git fetch origin
 git switch eval/vinci
+git pull --ff-only
 python -m pip install -r envs/eval.txt
 
 CUDA_VISIBLE_DEVICES=0 python -u scripts/eval_vinci.py \
@@ -19,7 +20,9 @@ CUDA_VISIBLE_DEVICES=0 python -u scripts/eval_vinci.py \
 
 把 `checkpoint-N` 换成本次 Vinci SFT 的实际轮末 checkpoint。脚本从终端隐藏读取 API key。Slurm 等非交互作业可以用 `VINCI_JUDGE_API_KEY` 或 `POIXE_API_KEY` 环境变量，并省略 `--api-key`。基座和 adapter 也可以是 Hugging Face 仓库 ID，支持 `owner/repo@revision`。模型需要与这份 LoRA 匹配。
 
-默认缓存目录是 `work/vinci-eval/inputs`，首次运行会下载所选测试集和评分依赖。脚本会打印结果目录，通常为 `runs/vinci-eval/<checkpoint名称>-<标识>/`。可传 `--output-dir runs/vinci-prism30` 指定目录。中断后重跑同一命令可继续。
+首次运行会下载测试数据到 `work/vinci-eval/inputs`，并安装评分环境到 `work/vinci-eval/native`。可以先在有网节点运行 `python scripts/setup_vinci_native.py` 完成安装，再提交 GPU 作业。在多个作业间共享评分环境时，安装用 `--prefix /shared/vinci-native`，评测用 `--native-dir /shared/vinci-native`。
+
+脚本会打印结果目录，通常为 `runs/vinci-eval/<checkpoint名称>-<标识>/`。可传 `--output-dir runs/vinci-prism30` 指定目录。已有预测时，沿用原输出目录即可续跑。切换评分环境会重新计算本地指标。
 
 | 分组 | 样本数 | 指标 |
 | --- | ---: | --- |

@@ -70,12 +70,20 @@ def parse_args():
     p.add_argument('--judge-base-url', default='https://api.poixe.com/v1',
                    help='OpenAI-compatible API root for Chart High-L')
     p.add_argument('--phase', choices=('all', 'prepare', 'generate', 'score', 'judge'), default='all')
+    p.add_argument('--score-backend', choices=('native', 'docker', 'apptainer'),
+                   help='Local metric runner. Default: native; an existing custom scorer image or SIF selects its engine.')
+    p.add_argument('--native-dir', type=Path,
+                   help='Scoring installation created by setup_vinci_native.py (default: VINCI_NATIVE_ROOT or work/vinci-eval/native).')
     p.add_argument('--inputs', type=Path, default=Path('work/vinci-eval/inputs'),
                    help='Cache of prepared benchmark data (downloaded when missing)')
     p.add_argument('--output-dir', type=Path, help='Run directory. Reuse this path to resume.')
     p.add_argument('--splits', choices=SPLITS, nargs='+', default=list(SPLITS))
     p.add_argument('--limit', type=positive, help='First N examples per requested split; default: full split')
     args = p.parse_args()
+    if args.native_dir is not None:
+        if args.score_backend in ('docker', 'apptainer'):
+            p.error('--native-dir requires the native scoring backend.')
+        args.score_backend = 'native'
     if len(set(args.splits)) != len(args.splits):
         p.error('Each split should be requested once.')
     if args.phase in ('all', 'generate') and not (args.base_model and args.lora_ckpt):
@@ -120,9 +128,10 @@ def main():
     out = args.output_dir.expanduser().resolve()
     print(f'Results: {out}', flush=True)
     runtime = None
-    if args.phase == 'all':
+    if args.phase in ('all', 'score'):
         from score import ensure_runtime
-        runtime = ensure_runtime(out)
+        runtime = ensure_runtime(out, backend=args.score_backend, native_dir=args.native_dir)
+    if args.phase == 'all':
         # Release GPU and CPU model memory before scoring. Only the parent needs the API key.
         cmd = [sys.executable, str(Path(__file__).resolve()), '--phase', 'generate',
                '--base-model', str(base), '--lora-ckpt', str(adapter), '--inputs', str(inputs),

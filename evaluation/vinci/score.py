@@ -55,15 +55,37 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def ensure_runtime(output_dir=None):
-    """Build/reuse the worker image, and verify the offline execution and mount permissions."""
-    if sif := os.environ.get("VINCI_SCORER_SIF"):
+def ensure_runtime(output_dir=None, *, backend=None, native_dir=None):
+    """Select the scoring backend and verify offline execution and mount permissions."""
+    if backend is None:
+        if native_dir is not None:
+            backend = "native"
+        elif os.environ.get("VINCI_SCORER_SIF"):
+            backend = "apptainer"
+        elif os.environ.get("VINCI_SCORER_IMAGE"):
+            backend = "docker"
+        else:
+            backend = "native"
+    if backend == "native":
+        if __package__:
+            from .native_runtime import native_runtime
+        else:
+            from native_runtime import native_runtime
+        return check_runtime(native_runtime(native_dir), output_dir)
+    if native_dir is not None:
+        raise ValueError("Set --native-dir only with the native scoring backend.")
+    if backend == "apptainer":
+        sif = os.environ.get("VINCI_SCORER_SIF")
+        if not sif:
+            raise ValueError("Set VINCI_SCORER_SIF to the local scorer SIF for Apptainer.")
         sif = Path(sif).expanduser().resolve(strict=True)
         if not shutil.which("apptainer"):
             raise RuntimeError("VINCI_SCORER_SIF requires the apptainer executable.")
         with sif.open("rb") as f:
             signature = hashlib.file_digest(f, "sha256").hexdigest()
         return check_runtime(("apptainer", str(sif), signature), output_dir)
+    if backend != "docker":
+        raise ValueError(f"Unknown scoring backend {backend!r}")
     if not shutil.which("docker"):
         raise RuntimeError(
             "Install Docker and start its daemon, or set VINCI_SCORER_SIF. See evaluation/vinci/SCORING.md."
@@ -102,7 +124,7 @@ def worker_file(path, size_limit):
 
 
 def run_worker(runtime, work, split):
-    engine, image, _ = runtime
+    engine, target, _ = runtime
     name = "vinci-eval-" + uuid.uuid4().hex
     if engine == "docker":
         args = [
@@ -138,10 +160,12 @@ def run_worker(runtime, work, split):
             "none",
             "--volume",
             f"{work}:/work:rw",
-            image,
+            target,
             split,
         ]
-    else:
+    elif engine == "native":
+        args = target.command(work, split)
+    elif engine == "apptainer":
         # Do not propagate user/site bind mounts, home, CWD, API keys or host networking.
         args = [
             "apptainer",
@@ -157,16 +181,18 @@ def run_worker(runtime, work, split):
             f"{work}:/work",
             "--pwd",
             "/work",
-            image,
+            target,
             "python",
             "/opt/runner/worker.py",
             split,
         ]
-    env = (
-        None
-        if engine == "docker"
-        else {k: os.environ[k] for k in ("PATH", "HOME", "TMPDIR") if k in os.environ}
-    )
+    else:
+        raise ValueError(f"Unknown worker engine {engine!r}")
+    env = None
+    if engine == "native":
+        env = {"PATH": os.defpath}
+    elif engine == "apptainer":
+        env = {k: os.environ[k] for k in ("PATH", "HOME", "TMPDIR") if k in os.environ}
     try:
         with tempfile.TemporaryFile() as log:
             finished = subprocess.run(
@@ -210,7 +236,7 @@ def check_runtime(runtime, output_dir):
         metrics, _ = run_worker(runtime, work, "chem")
         if metrics.get("python_and_valid") != 1 or metrics.get("tanimoto") != 1:
             raise RuntimeError(
-                f"Scoring container failed its chemical reference check: {metrics}"
+                f"Scoring worker failed its chemical reference check: {metrics}"
             )
     return runtime
 
