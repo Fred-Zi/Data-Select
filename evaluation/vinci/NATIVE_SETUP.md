@@ -23,7 +23,7 @@ export VINCI_NATIVE_ROOT=/path/on/shared-disk/vinci-native
 python scripts/setup_vinci_native.py
 ```
 
-请选择独立目录。安装器会检查系统工具和用户命名空间，再安装固定版本的评分包、Chromium 和约 2.31 GB 的公开指标权重。需要联网的步骤可以在相同架构和系统环境的节点完成。用 Python 虚拟环境时，运行节点还需要能按原绝对路径访问基础 Python。多次评测可复用同一份安装和下载，不同 checkpoint 使用各自的评测输出目录。
+请选择独立目录。安装器会检查系统工具和用户命名空间，再安装固定版本的评分包、Chromium 和约 2.31 GB 的公开指标权重。本机使用系统 TeX 时评分前缀约占 4.4 GiB，安装过程中还需给下载缓存留出空间。需要联网的步骤可以在相同架构和系统环境的节点完成。用 Python 虚拟环境时，运行节点还需要能按原绝对路径访问基础 Python。多次评测可复用同一份安装和下载，不同 checkpoint 使用各自的评测输出目录。
 
 如果已经有按照 [assets.json](score_runtime/assets.json) 相对路径组织的原始文件，可以传 `--asset-cache /path/to/cache`。安装器会逐文件核对 SHA-256，缺少的文件按需下载。安装中断或需修复时，显式重跑同一条安装命令。
 
@@ -63,9 +63,11 @@ curl -fL --retry 3 'https://github.com/rstudio/tinytex-releases/releases/downloa
 (cd "$TEX_TMP" && echo '4623bb08cc7f7e591005d057f926d88b037bc8693222eb577140122a5a6058ea  tinytex.tar.xz' | sha256sum -c -) && \
   mkdir -p "$NATIVE/texlive" && \
   tar -xJf "$TEX_TMP/tinytex.tar.xz" --strip-components=1 -C "$NATIVE/texlive"
-"$NATIVE/texlive/bin/x86_64-linux/tlmgr" install latexmk algorithms algorithmicx sttools pgfplots \
+"$NATIVE/texlive/bin/x86_64-linux/tlmgr" install latexmk algorithms algorithmicx sttools datatool tracklang pgfplots \
   tikz-cd tikz-qtree tikz-dependency tikz-3dplot tikz-network threeparttable adjustbox
 python scripts/setup_vinci_native.py --prefix "$NATIVE" --check-system
 ```
+
+比较多个 checkpoint 时请沿用同一套 TeX 和字体。测试中同一条 Plot 参考答案在系统 TeX 下的 EMS 为 1.000000，在上述 TinyTeX 环境中为 0.999847。
 
 请在专用的空 `texlive` 目录中解压。使用 `tlmgr` 时，镜像需与所选 TeX Live 的年度版本兼容。[TinyTeX 固定发布版](https://github.com/rstudio/tinytex-releases/releases/tag/v2026.12.04)

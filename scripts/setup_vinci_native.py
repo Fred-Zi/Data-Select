@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -44,7 +45,7 @@ def preflight(root):
     if tex_root.exists():
         options = sorted(tex_root.glob('bin/*/kpsewhich'))
         if len(options) != 1:
-            raise ValueError(f'Expected one TeX Live platform under {tex_root}/bin. See {DOC}.')
+            raise ValueError(f'Expected one TeX Live platform under {tex_root}/bin.')
         tex_bin = options[0].parent
     paths = f'{tex_bin}:{SYSTEM_PATH}' if tex_bin else SYSTEM_PATH
     tools = ('patch', 'prlimit', 'pdflatex', 'kpsewhich', 'latexmk', 'pdftoppm', 'pdfinfo', 'gs', 'fc-list')
@@ -53,15 +54,24 @@ def preflight(root):
     if not bwrap:
         missing.append('bwrap')
     if missing:
-        raise ValueError(f'Missing Linux tools: {", ".join(missing)}. See {DOC}.')
+        raise ValueError(f'Missing Linux tools: {", ".join(missing)}.')
     env = {'PATH': paths, 'HOME': '/nonexistent', 'LANG': 'C'}
     run([bwrap, '--unshare-all', '--unshare-net', '--die-with-parent', '--new-session', '--cap-drop', 'ALL',
          '--ro-bind', '/usr', '/usr', '--ro-bind', '/lib', '/lib', '--ro-bind-try', '/lib64', '/lib64',
          '--', '/usr/bin/true'], env=env)
-    missing = [sty for sty in TEX_STYLES if subprocess.run(
-        ['kpsewhich', sty + '.sty'], stdout=subprocess.DEVNULL, env=env).returncode]
-    if missing:
-        raise ValueError(f'Missing TeX packages for Plot: {", ".join(missing)}. See {DOC}.')
+    # Compiling the benchmark preamble also catches missing transitive .sty files.
+    with tempfile.TemporaryDirectory() as td:
+        probe = Path(td) / 'probe.tex'
+        preamble = '\n'.join(r'\usepackage{' + sty + '}' for sty in TEX_STYLES)
+        probe.write_text(r'\documentclass{article}' + '\n' + preamble + '\n'
+                         + r'\begin{document}\tikz\draw(0,0)--(1,1);\end{document}')
+        result = subprocess.run(['pdflatex', '-no-shell-escape', '-interaction=nonstopmode',
+                                 '-halt-on-error', 'probe.tex'], cwd=td, env=env,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+        if result.returncode or not probe.with_suffix('.pdf').is_file():
+            issue = re.search(r'(?:LaTeX Error:|^!)\s*(.+)', result.stdout, re.MULTILINE)
+            detail = (issue[1] if issue else result.stdout[-1000:]).rstrip('.\n')
+            raise ValueError(f'Plot TeX preamble failed to compile: {detail}.')
     # Check system libraries used by Cairo, RDKit Draw, and the pinned Chromium headless shell.
     ldconfig = shutil.which('ldconfig', path='/sbin:/usr/sbin')
     if ldconfig:
@@ -74,7 +84,7 @@ def preflight(root):
                     'libxkbcommon.so.0', 'libXrandr.so.2', 'libXrender.so.1')
         missing = [lib for lib in required if lib not in linked]
         if missing:
-            raise ValueError(f'Missing system libraries: {", ".join(missing)}. See {DOC}.')
+            raise ValueError(f'Missing system libraries: {", ".join(missing)}.')
     return str(tex_bin.relative_to(root)) if tex_bin else None
 
 
