@@ -1,6 +1,6 @@
 # 在新机器上续跑 ICONS
 
-本次实验对 JanusCode 和 VinciCoder 的 1,717,148 条共同候选进行评分。已完成的 5% 随机预热 LoRA 和 160 条同来源开发集参照随断点迁移。五组参照按 chart、web、svg、plot、chem 排列，每组 32 条。每张卡载入同一份 Qwen3-VL-8B-Instruct 和预热 LoRA，计算每条样本最后一轮回答的平均交叉熵梯度，在 43,646,976 个 LoRA 参数上使用历史 TRAK Rademacher 投影（5,120 维，种子 0），保存五个任务的相似度。
+默认使用 `--source vinci`。复用原混合池的预热 LoRA，在冻结的训练集内仅对 1,321,593 条 Vinci 候选进行评分。原 160 条参照中，按 chart、web、svg、plot、chem 顺序分别保留 25、17、32、32、32 条 Vinci 参照，逐组重算均值。无需读取 Janus 原始数据。加 `--source all` 则继续原 1,717,148 条混合候选的流程。每张卡载入同一份 Qwen3-VL-8B-Instruct 和预热 LoRA，计算每条样本最后一轮回答的平均交叉熵梯度，在 43,646,976 个 LoRA 参数上使用历史 TRAK Rademacher 投影（5,120 维，种子 0），保存五个任务的相似度。
 
 ## 安装
 
@@ -34,17 +34,17 @@ CUDA_VISIBLE_DEVICES=0,1,2,3 python -u experiments/icons/run_local.py \
 
 运行器验证冻结的候选顺序、参照矩阵、模型及预热 LoRA；块内逐样本保存 `.partial`，完整块用原实验的 NPZ 格式原子提交。中断后重跑同一命令即可恢复，卡数可变。`--status` 在 CPU 上核验迁移状态并显示完整块的总行数。
 
-分数齐全后，脚本自动按全池每个任务的第 90 百分位进行投票，按总票数降序、同票按 record_key 升序，选出 171,715 条。结果在 `$STATE/manifests/selection.json`、`$STATE/manifests/selected_ids.tsv.gz` 和 `$STATE/selection-labels/icons.tsv.gz`。最后一份与旁边的 `metadata.json` 可直接交给仓库的 `scripts/prepare_subset.py`，从对应的公开 Parquet 还原训练集。最终 SFT 从原始基座开启新的一轮，预热 LoRA 只用于计算选择分数。
+分数齐全后，脚本自动按 Vinci 池每个任务的第 90 百分位进行投票，按总票数降序、同票按 record_key 升序，选出 132,159 条。结果在 `$STATE/vinci/manifests/selection.json`、`$STATE/vinci/manifests/selected_ids.tsv.gz` 和 `$STATE/vinci/selection-labels/icons.tsv.gz`。最后一份与旁边的 `metadata.json` 可直接交给仓库的 `scripts/prepare_subset.py`，从对应的公开 Parquet 还原训练集。最终 SFT 从原始基座开启新的一轮，预热 LoRA 只用于计算选择分数。
 
 ## 历史 final SFT 和独立 dev
 
-选样完成后，以下两步重用原 ICONS 训练与评估 worker。与前面的多卡打分共用同一个状态目录。原方案用一张卡维护单个 AdamW 优化器，严格按选择回执锁定的 `manifests/final.npy` 顺序，从原始 Qwen 基座初始化语言侧 LoRA，训练一轮。每次更新聚合最多 16 条样本，按回答 token 数归一化。每 128 条提交一次模型、优化器、调度器及 CPU/CUDA 随机状态到 `state/final.pt`，中断时可用相同的 final 命令恢复。
+仅适用于使用 `--source all` 完成选样的原始混合池。以下两步重用原 ICONS 训练与评估 worker。与前面的多卡打分共用同一个状态目录。原方案用一张卡维护单个 AdamW 优化器，严格按选择回执锁定的 `manifests/final.npy` 顺序，从原始 Qwen 基座初始化语言侧 LoRA，训练一轮。每次更新聚合最多 16 条样本，按回答 token 数归一化。每 128 条提交一次模型、优化器、调度器及 CPU/CUDA 随机状态到 `state/final.pt`，中断时可用相同的 final 命令恢复。
 
 ```bash
-CUDA_VISIBLE_DEVICES=0 python -u experiments/icons/run_local.py --stage final \
+CUDA_VISIBLE_DEVICES=0 python -u experiments/icons/run_local.py --source all --stage final \
   --state-dir "$STATE" --data-root "$DATA" --model-dir "$BASE" --num-gpus 1
 
-CUDA_VISIBLE_DEVICES=0 python -u experiments/icons/run_local.py --stage dev \
+CUDA_VISIBLE_DEVICES=0 python -u experiments/icons/run_local.py --source all --stage dev \
   --state-dir "$STATE" --data-root "$DATA" --model-dir "$BASE" --num-gpus 1
 ```
 

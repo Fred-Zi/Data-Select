@@ -19,6 +19,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / 'src'))
 sys.path.insert(0, str(HERE.parent))
 from plan import B, hashfile, save, select
+from selection_scope import add_scope, reference_positions, selection_root
 
 DOMAINS = ('chart', 'web', 'svg', 'plot', 'chem')
 # Same layout as the historical worker's <Qf + 5 * float32 partial-row journal.
@@ -106,10 +107,18 @@ def gpu_worker(device, blocks, args):
 
     root = args.state_dir
     manifests = root / 'manifests'
-    order = np.load(manifests / 'features.npy', mmap_mode='r')
+    order = np.load(args.output / 'manifests/features.npy', mmap_mode='r')
     reference_ids = np.load(manifests / 'reference.npy')
     refs = torch.from_numpy(np.load(manifests / 'reference_vectors.npy')).to('cuda')
-    means = torch.from_numpy(np.load(manifests / 'reference_means.npy')).to('cuda')
+    with closing(sqlite3.connect((manifests / 'design.sqlite').as_uri() + '?mode=ro&immutable=1', uri=True)) as db:
+        groups = reference_positions(db, reference_ids, args.source)
+    vectors = refs.reshape(-1, 5120)
+    by_domain = [vectors[group] for group in groups]
+    if args.source == 'vinci':
+        means = torch.stack([group.mean(dim=0) for group in by_domain])
+    else:
+        means = torch.from_numpy(np.load(manifests / 'reference_means.npy')).to('cuda')
+    print(f'GPU {device}: reference counts {[len(group) for group in groups]}', flush=True)
     processor, model, base = worker.init('features', args.model_dir)
     params = [param for param in model.parameters() if param.requires_grad]
     ptrs = {param.untyped_storage().data_ptr() for param in model.parameters()}
@@ -139,10 +148,11 @@ def gpu_worker(device, blocks, args):
             return raw / length, norm
 
         # Detect incompatible CUDA kernels, input conversion or projection on the actual destination hardware.
-        for position in (0, 128):
+        for position in (groups[0][0], groups[-1][0]):
             unit, _ = projected(int(reference_ids[position]))
-            torch.testing.assert_close(means @ unit, (refs @ unit).mean(dim=1), rtol=2e-4, atol=5e-6)
-            cosine = torch.nn.functional.cosine_similarity(unit, refs.reshape(-1, 5120)[position], dim=0).item()
+            expected = torch.stack([(group @ unit).mean() for group in by_domain])
+            torch.testing.assert_close(means @ unit, expected, rtol=2e-4, atol=5e-6)
+            cosine = torch.nn.functional.cosine_similarity(unit, vectors[position], dim=0).item()
             require(cosine >= 0.995, f'GPU {device}: stored reference {position} cosine {cosine:.6f} < 0.995; '
                                     'check model, inputs, fast_jl and CUDA environment before resuming')
             print(f'GPU {device}: reference {position} cosine {cosine:.6f}', flush=True)
@@ -155,12 +165,12 @@ def gpu_worker(device, blocks, args):
             return (means @ unit).cpu().numpy(), norm
 
         for index, block in enumerate(blocks, 1):
-            dest = root / 'results/features' / f'{block:06d}.npz'
+            dest = args.output / 'results/features' / f'{block:06d}.npz'
             score_block(dest, block_ids(order, block), compute)
             print(f'GPU {device}: {index}/{len(blocks)} new blocks, saved {dest.name}', flush=True)
 
 
-def export_labels(root):
+def export_labels(root, original):
     """Attach the frozen public coordinates to the voted rankings."""
     manifest = root / 'manifests'
     receipt = json.loads((manifest / 'selection.json').read_bytes())
@@ -170,8 +180,11 @@ def export_labels(root):
         keys = [row['record_key'] for row in csv.DictReader(stream, delimiter='\t')]
     require(len(keys) == len(set(keys)) == receipt['K'], 'Unexpected selected count or duplicate keys')
     chosen = dict.fromkeys(keys)
-    sources = json.loads((manifest / 'pool.json').read_bytes())['sources']
-    with gzip.open(manifest / 'matched_public_rows.tsv.gz', 'rt') as stream:
+    frozen = original / 'manifests'
+    sources = json.loads((frozen / 'pool.json').read_bytes())['sources']
+    if original != root:
+        sources = {'vinci': sources['vinci']}
+    with gzip.open(frozen / 'matched_public_rows.tsv.gz', 'rt') as stream:
         for record in csv.DictReader(stream, delimiter='\t'):
             key = record['record_key']
             if key in chosen:
@@ -201,8 +214,9 @@ def export_labels(root):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    add_scope(parser)
     parser.add_argument('--state-dir', required=True, type=Path)
-    parser.add_argument('--data-root', type=Path, help='Pinned public Janus and Vinci Parquet directories, or the historical data tree')
+    parser.add_argument('--data-root', type=Path, help='VinciCoder Parquet directory, HF cache or dataset parent')
     parser.add_argument('--model-dir', type=Path, help='Offline copy of the locked Qwen3-VL-8B-Instruct checkpoint')
     parser.add_argument('--num-gpus', type=int, default=1)
     parser.add_argument('--max-blocks', '--limit-blocks', type=int, help='Compute at most this many new blocks in total for a trial')
@@ -210,6 +224,8 @@ def main():
     parser.add_argument('--status', dest='stage', action='store_const', const='status',
                         help='Validate the migrated state and count complete blocks on CPU')
     args = parser.parse_args()
+    if args.source == 'vinci' and args.stage in ('final', 'dev'):
+        parser.error('Use scripts/train_sft.sh with Vinci labels. Historical final/dev require --source all.')
     if not __debug__:
         parser.error('Run without Python -O so the historical worker checks remain enabled.')
     if args.num_gpus < 1 or (args.max_blocks is not None and args.max_blocks < 1):
@@ -218,12 +234,12 @@ def main():
     root = args.state_dir
     check_files(root, json.loads((HERE / 'configs/resume_hashes.json').read_bytes()))
     order = np.load(root / 'manifests/features.npy', mmap_mode='r')
-    if args.stage == 'status':
-        scan(root, order)
-        return
     from local_blocks import run_blocks, state_lock
     with state_lock(root):
-        missing = scan(root, order)
+        args.output, order = selection_root(root, 'icons', args.source, order)
+        missing = scan(args.output, order)
+        if args.stage == 'status':
+            return
         if args.stage == 'select' and missing:
             raise ValueError(f'{len(missing)} complete feature blocks still needed before selection')
         if args.stage in ('final', 'dev') and (missing or not (root / 'manifests/selection.json').is_file()):
@@ -258,15 +274,15 @@ def main():
             run_blocks(list(range(args.num_gpus)), args.num_gpus, root, gpu_worker, args, locked=True)
             return
         if missing:
-            (root / 'results/features').mkdir(exist_ok=True, parents=True)
+            (args.output / 'results/features').mkdir(exist_ok=True, parents=True)
             assigned = missing[:args.max_blocks]
             run_blocks(assigned, args.num_gpus, root, gpu_worker, args, locked=True)
-            if scan(root, order):
+            if scan(args.output, order):
                 print('Partial feature run complete; rerun the same command to continue.', flush=True)
                 return
         if args.stage in ('run', 'select'):
-            select(root)
-            export_labels(root)
+            select(args.output, root)
+            export_labels(args.output, root)
 
 
 if __name__ == '__main__':

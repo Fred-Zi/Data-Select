@@ -6,11 +6,13 @@ def hashfile(p):
     with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
 def save(path,obj):
     tmp=path.with_suffix('.tmp');tmp.write_text(json.dumps(obj,indent=2,allow_nan=False));tmp.replace(path)
-def select(root=R):
+def select(root=R, original=None):
     R=Path(root);M=R/"manifests"
     plan=json.loads((M/'plan.json').read_bytes())
-    order=np.load(M/'features.npy');db=sqlite3.connect(f'file:{M}/design.sqlite?mode=ro',uri=True)
-    score=np.empty((len(order),5),dtype=np.float32);keys=[]
+    order = np.load(M / 'features.npy')
+    frozen = Path(original or root) / 'manifests'
+    db = sqlite3.connect((frozen / 'design.sqlite').resolve().as_uri() + '?mode=ro&immutable=1', uri=True)
+    score=np.empty((len(order),5),dtype=np.float32)
     for i in range((len(order)+B-1)//B):
         start=i*B
         with np.load(R/'results/features'/f'{i:06d}.npz') as data:
@@ -18,7 +20,18 @@ def select(root=R):
             assert data['values'].shape==(len(ids),5)
             score[start:start+len(ids)]=data['values']
     assert np.isfinite(score).all()
-    keys=np.array([x[0].hex() for x in db.execute("select key from samples where stage='train' order by id")],dtype='S64')
+    where = "stage='train'"
+    if frozen != M:
+        where += " AND file GLOB 'vinci_*'"
+    keys = np.empty(len(order), dtype='S64')
+    count = 0
+    for item, key in db.execute(f'SELECT id, key FROM samples WHERE {where} ORDER BY id'):
+        if count >= len(order) or item != order[count]:
+            raise ValueError('Catalog order differs from ICONS feature order')
+        keys[count] = key.hex()
+        count += 1
+    if count != len(order):
+        raise ValueError('Incomplete ICONS catalog')
     db.close()
     assert len(keys)==len(order)==plan['N']
     pct=np.percentile(score,90,axis=0);votes=(score>=pct).sum(axis=1)

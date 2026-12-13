@@ -27,11 +27,16 @@ def quota(counts,weights,k):
         floor=np.floor(targets).astype(int);alloc[ix]+=floor;k-=int(floor.sum())
         take=np.argsort(-(targets-floor),kind='stable')[:k];alloc[ix[take]]+=1;break
     return alloc
-def groups():
-    db=sqlite3.connect(f'file:{M}/catalog.sqlite?mode=ro',uri=True)
-    tasks=[r[0] for r in db.execute('select distinct task from samples where dev=0 order by task')]
-    groups=[np.fromiter((r[0] for r in db.execute('select id from samples where dev=0 and task=? order by id',(t,))),dtype=np.int64) for t in tasks]
-    return db,tasks,groups
+def groups(catalog=None, vinci=False):
+    path = catalog or (M / 'catalog.sqlite')
+    db = sqlite3.connect(path.resolve().as_uri() + '?mode=ro&immutable=1', uri=True)
+    where = "dev=0 AND file GLOB 'vinci_*'" if vinci else "dev=0"
+    tasks = [r[0] for r in db.execute(f'select distinct task from samples where {where} order by task')]
+    groups = [np.fromiter((r[0] for r in db.execute(
+        f'select id from samples where {where} and task=? order by id', (t,))), dtype=np.int64)
+        for t in tasks]
+    return db, tasks, groups
+
 def plan():
     db,ts,gr=groups();allids=np.sort(np.concatenate(gr));counts=np.array([len(x) for x in gr])
     assert len(allids)==1977834
@@ -43,8 +48,8 @@ def plan():
     write_order('dev',dev)
     save(M/'plan.json',dict(N=len(allids),K=len(allids)//10,warm=len(ids),tasks=ts,counts=counts.tolist(),warm_by_task=warm.tolist(),block=B,
         catalog_sha256=hashfile(M/'catalog.sqlite'),orders={s:hashfile(M/(s+'.npy')) for s in ('warm','features','dev')}))
-def select():
-    d,ts,gr=groups();plan=json.loads((M/'plan.json').read_text());order=np.load(M/'features.npy')
+def select(catalog=None, vinci=False):
+    d,ts,gr=groups(catalog, vinci);plan=json.loads((M/'plan.json').read_text());order=np.load(M/'features.npy')
     # Index by stable catalog ID while preserving original feature-file order.
     task=np.full(order.max()+1,-1,dtype=np.int32)
     for n,g in enumerate(gr):task[g]=n

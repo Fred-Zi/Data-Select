@@ -11,6 +11,19 @@ from functools import lru_cache
 from pathlib import Path
 
 
+def dataset_dir(root, repo, revision):
+    """Resolve a dataset parent, flat Parquet directory, or a pinned HF snapshot."""
+    name = repo.split('/')[-1]
+    cache_name = 'datasets--' + repo.replace('/', '--')
+    if root.name == cache_name or (root / 'snapshots').is_dir():
+        return root / 'snapshots' / revision
+    if (root / cache_name).is_dir() or root.name == 'hub':
+        return root / cache_name / 'snapshots' / revision
+    if root.name in (name, revision) or (not (root / name).is_dir() and any(root.glob('*.parquet'))):
+        return root
+    return root / name
+
+
 class NativeRows:
     def __init__(self, data_root, sources):
         self.data = Path(data_root) if data_root is not None else None
@@ -98,7 +111,7 @@ class NativeRows:
         if key in self.verified:
             return self.verified[key]
         source = self.shards[key]
-        path = self.data / ('VinciCoder-1.6M-SFT' if pool == 'vinci' else 'JanusCode-800K') / shard
+        path = dataset_dir(self.data, *self.sources[pool]) / shard
         self.cache.mkdir(parents=True, exist_ok=True)
         marker = self.cache / (source['sha256'] + '.verified.json')
         with marker.with_suffix('.lock').open('a') as lock:
@@ -128,6 +141,7 @@ class NativeRows:
             with target.with_suffix('.lock').open('a') as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX)
                 if not target.exists():
+                    print(f'Indexing {raw.name} for random access in {self.cache}', flush=True)
                     temp = target.with_suffix('.building')
                     temp.unlink(missing_ok=True)
                     db = sqlite3.connect(temp)

@@ -3,6 +3,7 @@
 import argparse
 from collections import Counter
 import csv
+import fcntl
 import gzip
 import io
 import hashlib
@@ -21,6 +22,7 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE / 'src'))
 from local_blocks import run_blocks, state_lock
 from native_rows import NativeRows
+from selection_scope import add_scope, selection_root
 
 BLOCK, DIM = 128, 8192
 ROW_BYTES = 12 + DIM * 4
@@ -129,9 +131,28 @@ class Samples:
         return self.reader.read(*loc)
 
 
-def calibrate(model, samples, reference, gpu):
+def calibrate_vinci(model, samples, reference, index, gpu):
+    # The archived feature blocks contain only Janus. Establish one persistent
+    # Vinci reference under a lock and compare all workers and restarts to it.
+    with reference.with_suffix('.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not reference.exists():
+            norm, vec = model(*samples.read(index))
+            if not np.isfinite(vec).all() or not math.isfinite(norm) or norm <= 0 or not np.any(vec):
+                raise ValueError('Invalid initial Vinci projection')
+            tmp = reference.with_suffix('.tmp')
+            with tmp.open('wb') as stream:
+                np.savez(stream, ids=[index], norm=[norm], gradient=vec[None, :])
+            tmp.replace(reference)
+            print(f'GPU {gpu}: established local Vinci calibration ID {index}', flush=True)
+    calibrate(model, samples, reference, gpu, index)
+
+
+def calibrate(model, samples, reference, gpu, expected_id=None):
     with np.load(reference, allow_pickle=False) as archive:
         index = int(archive['ids'][0])
+        if expected_id is not None and index != expected_id:
+            raise ValueError('Unexpected calibration sample in Vinci state')
         old = archive['gradient'][0].astype(np.float64)
         old_norm = float(archive['norm'][0])
     norm, vec = model(*samples.read(index))
@@ -140,7 +161,7 @@ def calibrate(model, samples, reference, gpu):
     norm_error = abs(norm - old_norm) / max(old_norm, 1e-12)
     print(f'GPU {gpu}: calibration id {index}, projected relative error {relative:.5g}, '
           f'raw norm relative error {norm_error:.5g}', flush=True)
-    if max(relative, norm_error) > 0.05:
+    if not np.isfinite([relative, norm_error]).all() or max(relative, norm_error) > 0.05:
         raise ValueError('Calibration differs by more than 5% from the source GPU; check base, '
                          'warm adapter, BF16 kernels and fast_jl 0.1.3 before mixing gradients')
 
@@ -193,22 +214,27 @@ def gpu_worker(device, blocks, args):
                 worker.main(args.stage, block_reader=items)
                 return
             model = FeatureModel()
-            calibrate(model, samples, args.reference, device)
+            order = np.load(args.output / 'manifests/features.npy', mmap_mode='r')
+            if args.source == 'vinci':
+                calibrate_vinci(model, samples, args.reference, int(order[0]), device)
+            else:
+                calibrate(model, samples, args.reference, device)
             if args.stage == 'check':
                 return
-            order = np.load(args.state_dir / 'manifests/features.npy', mmap_mode='r')
             for block in blocks:
                 expected = order[block * BLOCK:(block + 1) * BLOCK]
-                dst = args.state_dir / 'results/features' / f'{block:06d}.npz'
+                dst = args.output / 'results/features' / f'{block:06d}.npz'
                 extract_block(dst, expected, samples, model)
                 print(f'GPU {device}: committed TIVE block {block:06d} ({len(expected)} rows)', flush=True)
     finally:
         db.close()
 
 
-def select(root, data_root):
+def select(root, data_root, original):
     import plan
     plan.R, plan.M = root, root / 'manifests'
+    catalog = original / 'manifests/catalog.sqlite'
+    vinci = original != root
     receipt = plan.M / 'selection.json'
     if receipt.exists():
         old = read_json(receipt)
@@ -216,7 +242,7 @@ def select(root, data_root):
                 or sha(root / 'results/instance_scores.npz') != old['scores_sha256']):
             raise ValueError('Existing selection files differ from the final selection receipt')
     else:
-        plan.select()
+        plan.select(catalog, vinci)
     ids = np.load(plan.M / 'final.npy')
     folder = root / 'selection-labels'
     folder.mkdir(exist_ok=True)
@@ -231,7 +257,7 @@ def select(root, data_root):
             return
     counts = Counter()
     source_ids = sources()
-    db = sqlite3.connect((plan.M / 'catalog.sqlite').as_uri() + '?mode=ro&immutable=1', uri=True)
+    db = sqlite3.connect(catalog.as_uri() + '?mode=ro&immutable=1', uri=True)
     try:
         with (NativeRows(data_root, source_ids) as reader, temp.open('wb') as raw,
               gzip.GzipFile(filename='', mode='wb', fileobj=raw, mtime=0) as compressed,
@@ -241,6 +267,8 @@ def select(root, data_root):
             for rank, idx in enumerate(ids, 1):
                 name, pos, key = db.execute('select file,pos,key from samples where dev=0 and id=?', (int(idx),)).fetchone()
                 ds, shard, public_pos = reader.coordinate(name, pos, key)
+                if vinci and ds != 'vinci':
+                    raise ValueError(f'Unexpected source {ds} in Vinci selection')
                 counts[ds] += 1
                 table.writerow([rank, 1, key.hex(), ds, shard, public_pos])
     finally:
@@ -248,7 +276,7 @@ def select(root, data_root):
     temp.replace(output)
     write_json(metadata_path, dict(
         selection_sha256=sha(plan.M / 'final.npy'),
-        sources={k: dict(repo=repo, revision=rev) for k, (repo, rev) in source_ids.items()},
+        sources={k: dict(repo=repo, revision=rev) for k, (repo, rev) in source_ids.items() if k in counts},
         files=[dict(file=output.name, count=len(ids), selected_by_source=counts, sha256=sha(output))]))
     print(f'Selected {len(ids)} records: {output}', flush=True)
 
@@ -256,7 +284,9 @@ def select(root, data_root):
 def run(args):
     root = args.state_dir
     with state_lock(root):
-        order, plan = order_and_plan(root)
+        order, _ = order_and_plan(root)
+        args.output, order = selection_root(root, 'tive', args.source, order)
+        root = args.output
         folder = root / 'results/features'
         folder.mkdir(parents=True, exist_ok=True)
         missing = scan(folder, order)
@@ -279,7 +309,7 @@ def run(args):
             if args.num_gpus != 1:
                 raise ValueError('The historical final optimizer and dev runner use --num-gpus 1. '
                                  'Use train_sft.sh with the exported labels for multi-GPU SFT.')
-            verify_base(root, args.model_dir)
+            verify_base(args.state_dir, args.model_dir)
             run_blocks([0], 1, root, gpu_worker, args, locked=True)
             if args.stage == 'dev':
                 rows = [r for p in sorted((root / 'results/dev').glob('[0-9]*.json')) for r in read_json(p)]
@@ -293,10 +323,11 @@ def run(args):
             if missing:
                 raise ValueError(f'{len(missing)} feature blocks still missing before selection')
         elif missing or args.stage == 'check':
-            args.reference = next(iter(sorted(folder.glob('[0-9]*.npz'))), None)
+            args.reference = (root / 'results/calibration.npz' if args.source == 'vinci'
+                              else next(iter(sorted(folder.glob('[0-9]*.npz'))), None))
             if not args.reference:
                 raise ValueError('Restore an original completed NPZ for cross-device calibration')
-            verify_base(root, args.model_dir)
+            verify_base(args.state_dir, args.model_dir)
             if args.stage == 'check':
                 run_blocks(list(range(args.num_gpus)), args.num_gpus, root, gpu_worker, args, locked=True)
                 return
@@ -308,11 +339,12 @@ def run(args):
                 print('Reached --limit-blocks; rerun in this directory to continue.')
                 return
         if args.stage in ('run', 'select'):
-            select(root, args.data_root)
+            select(root, args.data_root, args.state_dir)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    add_scope(parser)
     parser.add_argument('--state-dir', type=Path, required=True)
     parser.add_argument('--data-root', type=Path)
     parser.add_argument('--model-dir', type=Path)
@@ -322,6 +354,10 @@ def main():
     parser.add_argument('--status', dest='stage', action='store_const', const='status',
                         help='Alias for --stage status')
     args = parser.parse_args()
+    if not __debug__:
+        parser.error('Run without Python -O to retain selection consistency checks.')
+    if args.source == 'vinci' and args.stage in ('final', 'dev'):
+        parser.error('Use scripts/train_sft.sh with Vinci labels. Historical final/dev require --source all.')
     if args.num_gpus < 1 or (args.limit_blocks is not None and args.limit_blocks < 1):
         parser.error('GPU count and block limit must be positive')
     if args.stage not in ('select', 'status') and args.data_root is None:
