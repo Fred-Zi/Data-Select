@@ -12,8 +12,10 @@ MODEL=/path/to/Qwen3-VL-8B-Instruct
 python experiments/tive/run_local.py --state-dir "$STATE" --stage status
 
 CUDA_VISIBLE_DEVICES=0,1,2,3 python -u experiments/tive/run_local.py \
-    --state-dir "$STATE" --data-root "$DATA" --model-dir "$MODEL" --num-gpus 4
+    --state-dir "$STATE" --data-root "$DATA" --model-dir "$MODEL" --num-gpus 4 --batch-size 2
 ~~~
+
+默认显示汇总所有卡的样本进度条，包含断点中已保存的行。`--no-progress` 可切换为逐块日志。`--batch-size` 默认为 1，示例中的 2 表示每卡两条，也可以按 GPU 顺序传 `--batch-size 2,2,4,4`。每条样本保留独立梯度，多样本 CUDA OOM 时自动减半重试当前块。
 
 每张卡各加载完整冻结基座和同一份预热 LoRA，轮流负责固定的 128 条样本块。每条样本的注意力 LoRA 梯度按完整监督 token 数归一化，沿用原运行的 BF16、8,192 维 Rademacher 投影、种子 0。fast_jl 的第四个参数会改变投影的分块及随机数，因此所有 GPU 都沿用原 A100 的 108 个 feature tiles。原断点仅包含 Janus 的候选梯度。默认模式由首个 worker 在 `vinci/results/calibration.npz` 保存首条 Vinci 的投影向量和原梯度范数。所有卡重算该条并与此基准比较，相对误差阈值均为 5%。这项检查验证本次运行和后续续跑的一致性，无法验证与历史 A100 梯度的一致性。不同 GPU 与软件栈可能产生浮点误差。
 

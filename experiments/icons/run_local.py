@@ -19,6 +19,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / 'src'))
 sys.path.insert(0, str(HERE.parent))
 from plan import B, hashfile, save, select
+from feature_batch import batch_gradients, pending_rows
+from local_blocks import add_feature_options, row_saved, run_blocks, run_features, state_lock, validate_batches
 from selection_scope import add_scope, reference_positions, selection_root
 
 DOMAINS = ('chart', 'web', 'svg', 'plot', 'chem')
@@ -66,7 +68,7 @@ def scan(root, order):
     return [i for i in range(total) if i not in present]
 
 
-def score_block(path, ids, compute):
+def score_block(path, ids, compute, batch=None, args=None):
     """Append each finished row, then publish the standard block via atomic rename."""
     partial = path.with_suffix('.partial')
     with partial.open('a+b') as stream:
@@ -80,12 +82,12 @@ def score_block(path, ids, compute):
         require(np.array_equal(prefix['id'], ids[:count]) and valid_scores(prefix['values'], prefix['norm'], count),
                 f'Invalid partial block: {partial}')
         stream.seek(0, os.SEEK_END)
-        for item in ids[count:]:
-            scores, norm = compute(int(item))
+        for item, (scores, norm) in pending_rows(ids[count:], getattr(args, 'gpu_batch', 1), compute, batch):
             require(valid_scores(scores[None, :], np.array([norm]), 1), f'Nonfinite score or norm for {item}')
             stream.write(np.array([(item, norm, scores)], dtype=ROW).tobytes())
             stream.flush()
             os.fsync(stream.fileno())
+            row_saved(args)
         stream.seek(0)
         rows = np.fromfile(stream, dtype=ROW)
     tmp = path.with_suffix('.tmp')
@@ -131,15 +133,21 @@ def gpu_worker(device, blocks, args):
     sources = json.loads((manifests / 'pool.json').read_bytes())['sources']
     with closing(sqlite3.connect((manifests / 'design.sqlite').as_uri() + '?mode=ro&immutable=1', uri=True)) as db, \
          NativeRows(args.data_root, sources) as reader:
-        def projected(item):
+        def prepare(item):
             coords = db.execute('SELECT file,pos,key,task FROM samples WHERE id=?', (item,)).fetchone()
             require(coords is not None, f'Missing frozen ID: {item}')
             row, blob = reader.read(*coords)
-            entry = worker.prep(row, blob, processor)
+            return worker.prep(row, blob, processor)
+
+        def projected(item):
+            entry = prepare(item)
             model.zero_grad(set_to_none=True)
             with worker.offload(entry, ptrs):
                 (worker.loss(entry, base) / entry[2]).backward()
-            flat = torch.cat([p.grad.detach().flatten().to(torch.float16) for p in params]).unsqueeze(0)
+            return project_one(item, [p.grad for p in params])
+
+        def project_one(item, grads):
+            flat = torch.cat([g.detach().flatten().to(torch.float16) for g in grads]).unsqueeze(0)
             norm = float(torch.linalg.vector_norm(flat, dtype=torch.float32))
             raw = projector.project(flat, model_id=0).float().flatten()
             length = raw.norm()
@@ -164,10 +172,21 @@ def gpu_worker(device, blocks, args):
             unit, norm = projected(item)
             return (means @ unit).cpu().numpy(), norm
 
+        def batch(items):
+            entries = [prepare(item) for item in items]
+            gradients = batch_gradients(entries, base, model, params, ptrs,
+                                        processor.tokenizer.pad_token_id, worker.offload)
+            results = []
+            for i, item in enumerate(items):
+                unit, norm = project_one(item, [g[i] for g in gradients])
+                results.append(((means @ unit).cpu().numpy(), norm))
+            return results
+
         for index, block in enumerate(blocks, 1):
             dest = args.output / 'results/features' / f'{block:06d}.npz'
-            score_block(dest, block_ids(order, block), compute)
-            print(f'GPU {device}: {index}/{len(blocks)} new blocks, saved {dest.name}', flush=True)
+            score_block(dest, block_ids(order, block), compute, batch, args)
+            if args.no_progress:
+                print(f'GPU {device}: {index}/{len(blocks)} new blocks, saved {dest.name}', flush=True)
 
 
 def export_labels(root, original):
@@ -215,6 +234,7 @@ def export_labels(root, original):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     add_scope(parser)
+    add_feature_options(parser)
     parser.add_argument('--state-dir', required=True, type=Path)
     parser.add_argument('--data-root', type=Path, help='VinciCoder Parquet directory, HF cache or dataset parent')
     parser.add_argument('--model-dir', type=Path, help='Offline copy of the locked Qwen3-VL-8B-Instruct checkpoint')
@@ -224,6 +244,7 @@ def main():
     parser.add_argument('--status', dest='stage', action='store_const', const='status',
                         help='Validate the migrated state and count complete blocks on CPU')
     args = parser.parse_args()
+    validate_batches(parser, args)
     if args.source == 'vinci' and args.stage in ('final', 'dev'):
         parser.error('Use scripts/train_sft.sh with Vinci labels. Historical final/dev require --source all.')
     if not __debug__:
@@ -234,7 +255,6 @@ def main():
     root = args.state_dir
     check_files(root, json.loads((HERE / 'configs/resume_hashes.json').read_bytes()))
     order = np.load(root / 'manifests/features.npy', mmap_mode='r')
-    from local_blocks import run_blocks, state_lock
     with state_lock(root):
         args.output, order = selection_root(root, 'icons', args.source, order)
         missing = scan(args.output, order)
@@ -275,8 +295,7 @@ def main():
             return
         if missing:
             (args.output / 'results/features').mkdir(exist_ok=True, parents=True)
-            assigned = missing[:args.max_blocks]
-            run_blocks(assigned, args.num_gpus, root, gpu_worker, args, locked=True)
+            run_features('ICONS', missing, args.max_blocks, len(order), ROW.itemsize, gpu_worker, args)
             if scan(args.output, order):
                 print('Partial feature run complete; rerun the same command to continue.', flush=True)
                 return

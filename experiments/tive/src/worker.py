@@ -53,7 +53,7 @@ def loss(entry,base):
     return torch.stack([checkpoint(ce,hh,tt,use_reentrant=False) if torch.is_grad_enabled() else ce(hh,tt)
                         for hh,tt in zip(h.split(128),targets.split(128))]).sum()
 def offload(entry,ptrs):
-    if entry[0].input_ids.shape[1]<12000:return contextlib.nullcontext()
+    if entry[0]['input_ids'].numel()<12000:return contextlib.nullcontext()
     def pack(x):
         if x.is_cuda and x.numel()*x.element_size()>=1048576 and x.untyped_storage().data_ptr() not in ptrs:return x.detach().cpu(),x.device
         return x

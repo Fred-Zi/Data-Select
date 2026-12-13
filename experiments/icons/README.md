@@ -27,8 +27,10 @@ BASE=/path/to/Qwen3-VL-8B-Instruct
 python experiments/icons/run_local.py --state-dir "$STATE" --status
 
 CUDA_VISIBLE_DEVICES=0,1,2,3 python -u experiments/icons/run_local.py \
-  --state-dir "$STATE" --data-root "$DATA" --model-dir "$BASE" --num-gpus 4
+  --state-dir "$STATE" --data-root "$DATA" --model-dir "$BASE" --num-gpus 4 --batch-size 2
 ```
+
+默认显示汇总所有卡的样本进度条，包含断点中已保存的行。`--no-progress` 可切换为逐块日志。`--batch-size` 默认为 1，示例中的 2 表示每卡两条，也可以按 GPU 顺序传 `--batch-size 2,2,4,4`。每条样本保留独立梯度，多样本 CUDA OOM 时自动减半重试当前块。
 
 如果调度器已设置可见 GPU，沿用它的设置。首次可在生成命令加 `--max-blocks 4`，总共补四个缺块。每块最多 128 条。每张卡加载后先重算旧运行中的两个独立参照向量，分别与其保存的 5,120 维向量计算 cosine，二者都达到 0.995 才开始写入新的候选分数。历史投影使用的 CUDA 启动参数固定为原 A100 的 108 个 SM。日志保留实测 cosine，跨 GPU 架构和 BF16 内核对数值的影响仍可能改变接近阈值样本的排序。[NVIDIA A100 架构说明](https://developer.nvidia.com/blog/nvidia-ampere-architecture-in-depth/)
 

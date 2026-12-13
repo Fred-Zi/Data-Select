@@ -8,3 +8,4 @@ pyarrow==21.0.0
 tokenizers==0.22.2
 traker==0.3.2
 transformers==4.57.3
+tqdm>=4.66,<5

@@ -20,8 +20,9 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE / 'src'))
-from local_blocks import run_blocks, state_lock
 from native_rows import NativeRows
+from feature_batch import batch_gradients, pending_rows
+from local_blocks import add_feature_options, row_saved, run_blocks, run_features, state_lock, validate_batches
 from selection_scope import add_scope, selection_root
 
 BLOCK, DIM = 128, 8192
@@ -106,13 +107,23 @@ class FeatureModel:
         self.project = fast_jl.project_rademacher_8
 
     def __call__(self, row, blob):
-        import torch
         import worker
         entry = worker.prep(row, blob, self.processor)
         self.model.zero_grad(set_to_none=True)
         with worker.offload(entry, self.ptrs):
             (worker.loss(entry, self.base) / entry[2]).backward()
-        flat = torch.cat([p.grad.reshape(-1).float() for p in self.params]).unsqueeze(0)
+        return self.project_one(row, [p.grad for p in self.params])
+
+    def batch(self, rows):
+        import worker
+        entries = [worker.prep(row, blob, self.processor) for row, blob in rows]
+        gradients = batch_gradients(entries, self.base, self.model, self.params, self.ptrs,
+                                   self.processor.tokenizer.pad_token_id, worker.offload)
+        return [self.project_one(row, [g[i] for g in gradients]) for i, (row, _) in enumerate(rows)]
+
+    def project_one(self, row, grads):
+        import torch
+        flat = torch.cat([g.reshape(-1).float() for g in grads]).unsqueeze(0)
         norm = float(flat.norm())
         vec = self.project(flat.contiguous(), DIM, 0, TILES).float().cpu().numpy()[0]
         if vec.shape != (DIM,) or not np.isfinite(vec).all() or not math.isfinite(norm):
@@ -166,7 +177,7 @@ def calibrate(model, samples, reference, gpu, expected_id=None):
                          'warm adapter, BF16 kernels and fast_jl 0.1.3 before mixing gradients')
 
 
-def extract_block(dst, expected, samples, model):
+def extract_block(dst, expected, samples, model, args=None):
     partial = dst.with_suffix('.partial')
     with partial.open('a+b') as file:
         file.seek(0, os.SEEK_END)
@@ -184,10 +195,16 @@ def extract_block(dst, expected, samples, model):
                 raise ValueError(f'{partial}: invalid saved gradient for {idx}')
             grads.append(vec)
             norms.append(norm)
-        for idx in expected[count:]:
-            norm, vec = model(*samples.read(int(idx)))
+        def single(idx):
+            return model(*samples.read(idx))
+
+        def batch(ids):
+            return model.batch([samples.read(idx) for idx in ids])
+
+        for idx, (norm, vec) in pending_rows(expected[count:], getattr(args, 'gpu_batch', 1), single, batch):
             file.write(struct.pack('<Qf', idx, norm) + vec.astype('<f4', copy=False).tobytes())
             file.flush()
+            row_saved(args)
             grads.append(vec)
             norms.append(norm)
     tmp = dst.with_suffix('.npz.tmp')
@@ -224,8 +241,9 @@ def gpu_worker(device, blocks, args):
             for block in blocks:
                 expected = order[block * BLOCK:(block + 1) * BLOCK]
                 dst = args.output / 'results/features' / f'{block:06d}.npz'
-                extract_block(dst, expected, samples, model)
-                print(f'GPU {device}: committed TIVE block {block:06d} ({len(expected)} rows)', flush=True)
+                extract_block(dst, expected, samples, model, args)
+                if args.no_progress:
+                    print(f'GPU {device}: committed TIVE block {block:06d} ({len(expected)} rows)', flush=True)
     finally:
         db.close()
 
@@ -331,8 +349,7 @@ def run(args):
             if args.stage == 'check':
                 run_blocks(list(range(args.num_gpus)), args.num_gpus, root, gpu_worker, args, locked=True)
                 return
-            queued = missing[:args.limit_blocks]
-            run_blocks(queued, args.num_gpus, root, gpu_worker, args, locked=True)
+            queued = run_features('TIVE', missing, args.limit_blocks, len(order), ROW_BYTES, gpu_worker, args)
             if any(not (folder / f'{i:06d}.npz').exists() for i in queued):
                 raise RuntimeError('A worker exited before committing its assigned blocks')
             if len(queued) != len(missing):
@@ -345,6 +362,7 @@ def run(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     add_scope(parser)
+    add_feature_options(parser)
     parser.add_argument('--state-dir', type=Path, required=True)
     parser.add_argument('--data-root', type=Path)
     parser.add_argument('--model-dir', type=Path)
@@ -354,6 +372,7 @@ def main():
     parser.add_argument('--status', dest='stage', action='store_const', const='status',
                         help='Alias for --stage status')
     args = parser.parse_args()
+    validate_batches(parser, args)
     if not __debug__:
         parser.error('Run without Python -O to retain selection consistency checks.')
     if args.source == 'vinci' and args.stage in ('final', 'dev'):

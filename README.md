@@ -58,14 +58,18 @@ python "experiments/$METHOD/run_local.py" --state-dir "$STATE/$METHOD" --status
 
 CUDA_VISIBLE_DEVICES=0,1,2,3 python -u "experiments/$METHOD/run_local.py" \
   --state-dir "$STATE/$METHOD" --data-root "$DATA" --model-dir "$MODEL" \
-  --num-gpus 4
+  --num-gpus 4 --batch-size 2
 ```
+
+**每卡 batch** 默认为 1，沿用原单样本路径。`--batch-size 2` 让四张卡各自同时处理两条样本。也可按可见设备顺序设置 `--batch-size 2,2,4,4`。批量模式对齐文本长度，合并视觉输入，每条样本按自己的答案长度计算损失并保留独立 LoRA 梯度，逐条执行原投影。动态补齐和 BF16 舍入可能影响分数。多样本批次发生 CUDA OOM 时，当前块会减半重试，单条仍溢出则报错。校验样本始终单条计算，历史 final/dev 沿用原设置。
+
+**进度条** 由主进程汇总各卡已写入的样本，显示全池进度、速度和剩余时间。包括上次完成的块和未完成块中已写入的完整行。首次加载权重、建立缓存和校验梯度时，计数暂时不变。`--max-blocks` 限制本次新处理的块数，进度分母仍为全池。批处理作业可用 `--no-progress` 改为每块打印一次。中断后可更改 batch 或卡数。
 
 首次可在末尾加 `--max-blocks 4`，最多新增 4 块。每个进程在一张卡上载入完整的基座和对应的预热 LoRA，从不同缺失块开始。每张卡先用对应的 Vinci 样本核验投影一致性。重启时使用同一个方法的 `--state-dir`，完整块会跳过，中断块从已写入的样本继续，卡数可以变化。两种方法也可以分别设置 `CUDA_VISIBLE_DEVICES=0,1` 和 `CUDA_VISIBLE_DEVICES=2,3`，各用 `--num-gpus 2` 同时运行。
 
 ## 4. 取出标签并训练
 
-选择结束后标签及其校验元数据位于 `$STATE/tive/selection-labels/tive.tsv.gz` 或 `$STATE/icons/selection-labels/icons.tsv.gz` 及旁边的 `metadata.json`。可继续使用对应实验的原始训练配置；方法细节和验证步骤见 [TIVE 指南](experiments/tive/README.md) 和 [ICONS 指南](experiments/icons/README.md)。
+选择结束后标签及其校验元数据位于 `$STATE/tive/vinci/selection-labels/tive.tsv.gz` 或 `$STATE/icons/vinci/selection-labels/icons.tsv.gz` 及旁边的 `metadata.json`。可继续使用对应实验的原始训练配置；方法细节和验证步骤见 [TIVE 指南](experiments/tive/README.md) 和 [ICONS 指南](experiments/icons/README.md)。
 
 要使用本仓库通用的单机四卡 SFT 入口，在**单独的训练环境**中安装 `envs/train.txt`，然后执行以下命令。此入口使用 ms-swift 的训练器配置，示例训练一轮，有效 batch 为 16。
 
