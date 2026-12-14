@@ -71,7 +71,7 @@ class ResumeTest(unittest.TestCase):
                      norm=np.ones(5, dtype=np.float32))
             self.assertEqual(icons.scan(root, ids), [])
             icons.select(root)
-            icons.export_labels(root)
+            icons.export_labels(root, root)
             directory = root / 'selection-labels'
             with gzip.open(directory / 'icons.tsv.gz', 'rt') as stream:
                 selected = list(csv.DictReader(stream, delimiter='\t'))

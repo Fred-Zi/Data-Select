@@ -3,6 +3,7 @@
 import argparse
 from contextlib import closing
 import csv
+import fcntl
 import gzip
 import hashlib
 import io
@@ -99,6 +100,63 @@ def score_block(path, ids, compute, batch=None, args=None):
     partial.unlink()
 
 
+def use_local_references(output):
+    """Choose the basis under the parent state lock, before spawning any workers."""
+    cache = output / 'manifests/vinci_references.npz'
+    folder = output / 'results/features'
+    receipt = folder / 'reference.json'
+    if receipt.exists():
+        require(cache.is_file() and json.loads(receipt.read_bytes()) == {'sha256': hashfile(cache)},
+                f'ICONS reference missing or changed: {cache}. Restore it before resuming.')
+        return True
+    # Earlier versions used the archived A100 vectors even in Vinci-only runs.
+    if any(folder.glob('*.npz')) or any(p.stat().st_size for p in folder.glob('*.partial')):
+        require(not cache.exists(), 'Unbound ICONS references alongside existing scores. Restore reference.json.')
+        print('ICONS: resuming legacy Vinci scores with the original A100 references', flush=True)
+        return False
+    return True
+
+
+def local_references(output, ids, project, device):
+    """One worker builds the Vinci basis. All devices and restarts share its exact bytes."""
+    cache = output / 'manifests/vinci_references.npz'
+    folder = output / 'results/features'
+    folder.mkdir(parents=True, exist_ok=True)
+    receipt = folder / 'reference.json'
+    with cache.with_suffix('.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not cache.exists():
+            require(not receipt.exists(), f'Missing ICONS references: {cache}')
+            rows = []
+            print(f'GPU {device}: building {len(ids)} local Vinci reference gradients', flush=True)
+            for i, item in enumerate(ids, 1):
+                rows.append(project(int(item)))
+                if i % 10 == 0 or i == len(ids):
+                    print(f'GPU {device}: Vinci references {i}/{len(ids)}', flush=True)
+            vectors = np.stack(rows)
+            validate_vectors(vectors, len(ids))
+            tmp = cache.with_suffix('.tmp')
+            with tmp.open('wb') as stream:
+                np.savez(stream, ids=ids, vectors=vectors)
+            tmp.replace(cache)
+        with np.load(cache, allow_pickle=False) as data:
+            require(np.array_equal(data['ids'], ids), 'Unexpected Vinci reference IDs or order')
+            vectors = data['vectors']
+            validate_vectors(vectors, len(ids))
+        identity = {'sha256': hashfile(cache)}
+        if receipt.exists():
+            require(json.loads(receipt.read_bytes()) == identity, f'Changed ICONS references: {cache}')
+        else:
+            save(receipt, identity)
+        return vectors
+
+
+def validate_vectors(vectors, count):
+    require(vectors.shape == (count, 5120) and vectors.dtype == np.float32
+            and np.allclose(np.linalg.norm(vectors, axis=1), 1., rtol=1e-5),
+            'Invalid local ICONS reference vectors')
+
+
 def gpu_worker(device, blocks, args):
     # local_blocks binds this process to one physical CUDA device before importing torch.
     os.environ['ICONS_RUN_ROOT'] = str(args.state_dir)
@@ -115,11 +173,6 @@ def gpu_worker(device, blocks, args):
     with closing(sqlite3.connect((manifests / 'design.sqlite').as_uri() + '?mode=ro&immutable=1', uri=True)) as db:
         groups = reference_positions(db, reference_ids, args.source)
     vectors = refs.reshape(-1, 5120)
-    by_domain = [vectors[group] for group in groups]
-    if args.source == 'vinci':
-        means = torch.stack([group.mean(dim=0) for group in by_domain])
-    else:
-        means = torch.from_numpy(np.load(manifests / 'reference_means.npy')).to('cuda')
     print(f'GPU {device}: reference counts {[len(group) for group in groups]}', flush=True)
     processor, model, base = worker.init('features', args.model_dir)
     params = [param for param in model.parameters() if param.requires_grad]
@@ -155,15 +208,27 @@ def gpu_worker(device, blocks, args):
                     f'Invalid gradient projection for ID {item}')
             return raw / length, norm
 
-        # Detect incompatible CUDA kernels, input conversion or projection on the actual destination hardware.
+        if args.local_references:
+            positions = [pos for group in groups for pos in group]
+            local = local_references(args.output, reference_ids[positions],
+                                     lambda item: projected(item)[0].cpu().numpy(), device)
+            vectors[positions] = torch.from_numpy(local).to(vectors.device)
+        by_domain = [vectors[group] for group in groups]
+        if args.source == 'vinci':
+            means = torch.stack([group.mean(dim=0) for group in by_domain])
+        else:
+            means = torch.from_numpy(np.load(manifests / 'reference_means.npy')).to('cuda')
+
+        # Recompute independent probes even on the GPU that built the reference cache.
+        basis = 'local Vinci' if args.local_references else 'archived A100'
         for position in (groups[0][0], groups[-1][0]):
             unit, _ = projected(int(reference_ids[position]))
             expected = torch.stack([(group @ unit).mean() for group in by_domain])
             torch.testing.assert_close(means @ unit, expected, rtol=2e-4, atol=5e-6)
             cosine = torch.nn.functional.cosine_similarity(unit, vectors[position], dim=0).item()
-            require(cosine >= 0.995, f'GPU {device}: stored reference {position} cosine {cosine:.6f} < 0.995; '
+            require(cosine >= 0.995, f'GPU {device}: {basis} reference {position} cosine {cosine:.6f} < 0.995; '
                                     'check model, inputs, fast_jl and CUDA environment before resuming')
-            print(f'GPU {device}: reference {position} cosine {cosine:.6f}', flush=True)
+            print(f'GPU {device}: {basis} reference {position} cosine {cosine:.6f}', flush=True)
 
         if args.stage == "check":
             return
@@ -257,6 +322,7 @@ def main():
     order = np.load(root / 'manifests/features.npy', mmap_mode='r')
     with state_lock(root):
         args.output, order = selection_root(root, 'icons', args.source, order)
+        args.local_references = args.source == 'vinci' and use_local_references(args.output)
         missing = scan(args.output, order)
         if args.stage == 'status':
             return

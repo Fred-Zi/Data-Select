@@ -32,7 +32,15 @@ CUDA_VISIBLE_DEVICES=0,1,2,3 python -u experiments/icons/run_local.py \
 
 默认显示汇总所有卡的样本进度条，包含断点中已保存的行。`--no-progress` 可切换为逐块日志。`--batch-size` 默认为 1，示例中的 2 表示每卡两条，也可以按 GPU 顺序传 `--batch-size 2,2,4,4`。每条样本保留独立梯度，多样本 CUDA OOM 时自动减半重试当前块。
 
-如果调度器已设置可见 GPU，沿用它的设置。首次可在生成命令加 `--max-blocks 4`，总共补四个缺块。每块最多 128 条。每张卡加载后先重算旧运行中的两个独立参照向量，分别与其保存的 5,120 维向量计算 cosine，二者都达到 0.995 才开始写入新的候选分数。历史投影使用的 CUDA 启动参数固定为原 A100 的 108 个 SM。日志保留实测 cosine，跨 GPU 架构和 BF16 内核对数值的影响仍可能改变接近阈值样本的排序。[NVIDIA A100 架构说明](https://developer.nvidia.com/blog/nvidia-ampere-architecture-in-depth/)
+如果调度器已设置可见 GPU，沿用它的设置。首次可在命令中加 `--max-blocks 4`，总共补四个缺块。每块最多 128 条。
+
+### 跨机校验与断点
+
+新的纯 Vinci 任务首次启动时，由一张卡用原有的 138 个 Vinci 参照 ID 逐条重算梯度向量，其他卡等待。屏幕显示 `Vinci references 10/138` 等进度，候选进度条此时仍为 0%。首次读取公开 Parquet 还会建立本地索引。每张卡都要独立重算两条参照，与共享向量的余弦相似度均达到 0.995 后才能写入候选分数。投影仍使用原实验的 108 个 SM 参数。跨架构数值差异可能改变接近阈值的排序。
+
+可先在上面的命令末尾加 `--stage check`，只准备参照并验证各卡。检查通过后去掉它即可正式评分。续跑和搬迁时一起保留整个 `$STATE/vinci`，其中 `manifests/vinci_references.npz` 保存参照 ID 和向量，`results/features/reference.json` 记录其 SHA-256。若文件丢失或校验失败，请恢复同一份任务的原始文件。
+
+如果旧版报 `stored reference 1 cosine ... < 0.995` 且尚未写入任何候选，更新后直接重跑。已有候选分数的旧任务和 `--source all` 仍使用旧 A100 参照。若旧任务无法通过跨卡校验，可以先将整个 `$STATE/vinci` 移至其他备份目录，再用原命令重新开始纯 Vinci 任务。禁止把两套参照计算的分数拼在一起。
 
 运行器验证冻结的候选顺序、参照矩阵、模型及预热 LoRA；块内逐样本保存 `.partial`，完整块用原实验的 NPZ 格式原子提交。中断后重跑同一命令即可恢复，卡数可变。`--status` 在 CPU 上核验迁移状态并显示完整块的总行数。
 
