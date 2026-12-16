@@ -1,0 +1,70 @@
+{
+  "method": "datatailor",
+  "population": 1453967,
+  "budget_population": 1505863,
+  "cumulative": [
+    150586,
+    301173,
+    451759
+  ],
+  "selection": "使用原 Vinci 各任务的训练候选和 DataTailor 分数。每档按样本数乘平均 tau 的平方、容量上限和 Hamilton 取整计算累计配额，任务内稳定降序取新增部分。按统一预算重新计算每档任务配额，首段包含历史 145,397 条。",
+  "task_quotas": [
+    {
+      "vinci__chart2code": 9030,
+      "vinci__chart2code_refine": 2909,
+      "vinci__img2latex": 11474,
+      "vinci__img2svg": 93912,
+      "vinci__img2svg_refine": 17021,
+      "vinci__plot2code_circuit": 230,
+      "vinci__plot2code_diagram": 594,
+      "vinci__plot2code_graphic": 1128,
+      "vinci__plot2code_mmd": 627,
+      "vinci__plot2code_molecule": 2992,
+      "vinci__plot2code_table": 565,
+      "vinci__web2html": 6838,
+      "vinci__web2html_refine": 3266
+    },
+    {
+      "vinci__chart2code": 18060,
+      "vinci__chart2code_refine": 5818,
+      "vinci__img2latex": 22948,
+      "vinci__img2svg": 187824,
+      "vinci__img2svg_refine": 34042,
+      "vinci__plot2code_circuit": 460,
+      "vinci__plot2code_diagram": 1188,
+      "vinci__plot2code_graphic": 2257,
+      "vinci__plot2code_mmd": 1254,
+      "vinci__plot2code_molecule": 5984,
+      "vinci__plot2code_table": 1130,
+      "vinci__web2html": 13676,
+      "vinci__web2html_refine": 6532
+    },
+    {
+      "vinci__chart2code": 27090,
+      "vinci__chart2code_refine": 8727,
+      "vinci__img2latex": 34421,
+      "vinci__img2svg": 281736,
+      "vinci__img2svg_refine": 51063,
+      "vinci__plot2code_circuit": 690,
+      "vinci__plot2code_diagram": 1782,
+      "vinci__plot2code_graphic": 3386,
+      "vinci__plot2code_mmd": 1881,
+      "vinci__plot2code_molecule": 8976,
+      "vinci__plot2code_table": 1696,
+      "vinci__web2html": 20513,
+      "vinci__web2html_refine": 9798
+    }
+  ],
+  "sources": {
+    "vinci": {
+      "repo": "DocTron-Hub/VinciCoder-1.6M-SFT",
+      "revision": "974a038fb6f695e7a935112d4df430926fc468b3"
+    }
+  },
+  "files": {
+    "vinci.tsv.gz": {
+      "count": 451759,
+      "sha256": "a40435b532590acad7df2129051c4073f480f8dcf75daf109893cdf0d30295cd"
+    }
+  }
+}
