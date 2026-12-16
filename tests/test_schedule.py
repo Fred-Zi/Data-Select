@@ -44,6 +44,17 @@ class ScheduleTest(unittest.TestCase):
     def test_shipped_manifest(self):
         info = metadata()
         self.assertEqual(set(info['sources']), {'vinci'})
+        self.assertEqual(info['budget_population'], 1505863)
+        self.assertEqual(info['cumulative'], [150586, 301173, 451759])
+        self.assertGreaterEqual(info['population'], 451759)
+        self.assertEqual(Schedule(info['cumulative'], 16).milestones(), {9412: 10, 18824: 20, 28236: 30})
+        if 'task_quotas' in info:
+            prev = {}
+            for expected, level in zip(info['cumulative'], info['task_quotas'], strict=True):
+                self.assertEqual(sum(level.values()), expected)
+                for task, number in level.items():
+                    self.assertGreaterEqual(number, prev.get(task, 0))
+                prev = level
         self.assertEqual(info['cumulative'][-1], info['files']['vinci.tsv.gz']['count'])
 
 

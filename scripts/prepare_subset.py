@@ -31,7 +31,10 @@ def read_manifest(labels):
     entry = metadata["files"][labels.name]
     if sha256(labels) != entry["sha256"]:
         raise ValueError(f"Wrong SHA-256 for {labels.name}")
-    cuts = [(metadata["population"] * i + 5) // 10 for i in (1, 2, 3)]
+    denominator = metadata["budget_population"]
+    cuts = [(denominator * i + 5) // 10 for i in (1, 2, 3)]
+    if cuts[-1] > metadata["population"]:
+        raise ValueError("Selection budget exceeds available candidates")
     if metadata["cumulative"] != cuts or cuts[-1] != entry["count"]:
         raise ValueError("Incorrect cumulative selection sizes")
     entry["cumulative"] = cuts
