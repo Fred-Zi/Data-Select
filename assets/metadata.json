@@ -1,0 +1,23 @@
+{
+  "method": "scalselect",
+  "population": 1380096,
+  "budget_population": 1505863,
+  "cumulative": [
+    150586,
+    301173,
+    451759
+  ],
+  "selection": "使用原 Vinci 独立候选池的全部可打分行，按 ScalSelect 分数降序，同分按 record_key 升序。原有 138,010 条的顺序已复核，按同一排序继续取样至统一预算。",
+  "sources": {
+    "vinci": {
+      "repo": "DocTron-Hub/VinciCoder-1.6M-SFT",
+      "revision": "974a038fb6f695e7a935112d4df430926fc468b3"
+    }
+  },
+  "files": {
+    "vinci.tsv.gz": {
+      "count": 451759,
+      "sha256": "47ccffe3c9809d106dfd2d063acdc2a5eb6189563bd1cc40c8345380906164d1"
+    }
+  }
+}
