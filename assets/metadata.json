@@ -1,0 +1,23 @@
+{
+  "method": "coincide",
+  "population": 1505863,
+  "cumulative": [
+    150586,
+    301173,
+    451759
+  ],
+  "selection": "沿用历史混合池 10000 簇的归属，仅对 8273 个非空 Vinci 簇用 Vinci 特征重算中心、迁移性、密度和高斯核贪心 MMD 顺序。温度 0.1，扩容时保留上一档配额，每档追加各簇新选样本。簇不等同于任务类别。",
+  "sources": {
+    "vinci": {
+      "repo": "DocTron-Hub/VinciCoder-1.6M-SFT",
+      "revision": "974a038fb6f695e7a935112d4df430926fc468b3"
+    }
+  },
+  "files": {
+    "vinci.tsv.gz": {
+      "count": 451759,
+      "sha256": "6027da58a7c71e1a2359dc429dd2476cf249c0beb5dcecafe8bb79df40417916"
+    }
+  },
+  "budget_population": 1505863
+}
