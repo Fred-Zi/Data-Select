@@ -1,0 +1,23 @@
+{
+  "method": "self-filter",
+  "population": 1505863,
+  "budget_population": 1505863,
+  "cumulative": [
+    150586,
+    301173,
+    451759
+  ],
+  "selection": "复用原混合池训练的 Self-Filter 评分器和冻结的初始分数。仅在 Vinci 训练候选中重新逐步贪心选样。每步取当前最高分，从剩余样本中找 CLIP 拼接向量余弦最相近的 10 条，分别减去本步分数乘相似度平方。按 record_key 升序打破平局。相似度用 FP32 分块矩阵乘法穷举，更新用 FP64。浮点归约次序可能与逐条矩阵向量实现略有差异。",
+  "sources": {
+    "vinci": {
+      "repo": "DocTron-Hub/VinciCoder-1.6M-SFT",
+      "revision": "974a038fb6f695e7a935112d4df430926fc468b3"
+    }
+  },
+  "files": {
+    "vinci.tsv.gz": {
+      "count": 451759,
+      "sha256": "153d329c125f003365435b832aa5daef354a49a158b9e552c9035d8343936b0a"
+    }
+  }
+}
