@@ -1,0 +1,28 @@
+{
+  "method": "perplexity",
+  "population": 1505863,
+  "cumulative": [
+    150586,
+    301173,
+    451759
+  ],
+  "selection": "在冻结的 Vinci 训练池按 Qwen3-VL-8B-Instruct 的回答平均 NLL 降序，分数相同时按 record_key 升序。仅取 subset=1。",
+  "cutoff_nll": [
+    1.0227867018508427,
+    0.8414657470700627,
+    0.7231106025608375
+  ],
+  "sources": {
+    "vinci": {
+      "repo": "DocTron-Hub/VinciCoder-1.6M-SFT",
+      "revision": "974a038fb6f695e7a935112d4df430926fc468b3"
+    }
+  },
+  "files": {
+    "vinci.tsv.gz": {
+      "count": 451759,
+      "sha256": "72b59b6e8f6d40f75b6f395dacaa4288927c96433247ab25bc4d7e8421b6d4e1"
+    }
+  },
+  "budget_population": 1505863
+}
