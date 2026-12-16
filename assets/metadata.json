@@ -1,0 +1,23 @@
+{
+  "method": "random",
+  "population": 1505863,
+  "cumulative": [
+    150586,
+    301173,
+    451759
+  ],
+  "selection": "对冻结的 Vinci 训练池按分片序号和原始行号排序，用 NumPy PCG64 种子 42 做全局无放回置换。",
+  "sources": {
+    "vinci": {
+      "repo": "DocTron-Hub/VinciCoder-1.6M-SFT",
+      "revision": "974a038fb6f695e7a935112d4df430926fc468b3"
+    }
+  },
+  "files": {
+    "vinci.tsv.gz": {
+      "count": 451759,
+      "sha256": "44cb3a05e2afb95b694aaec26a6917500688b363dc0be180226afa79204a9c10"
+    }
+  },
+  "budget_population": 1505863
+}
