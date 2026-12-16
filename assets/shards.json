@@ -1,0 +1,77 @@
+{
+  "plot2code_graphic.parquet": {
+    "nrows": 26968,
+    "sha256": "5295273dbd88a71d1d641b40ecf9440be4e2ebc41aa1942514c4b6786531a225",
+    "size": 290765744
+  },
+  "plot2code_mmd.parquet": {
+    "nrows": 12896,
+    "sha256": "4bf5bd76ac0b5f81bf2ecf6b7e75790cccdcc3e0cdb4d6471bc86b8adf7216ef",
+    "size": 295190479
+  },
+  "plot2code_circuit.parquet": {
+    "nrows": 10470,
+    "sha256": "280c10af3e14e5a29a3e76fa6f450e1c3b5f85f0ba69e7340b9d2e43bec9dbeb",
+    "size": 377037998
+  },
+  "plot2code_molecule.parquet": {
+    "nrows": 51268,
+    "sha256": "e7eda972a367040c384db3660f6ca827c22affd38d4aab23ef3f61e81b47dba0",
+    "size": 723807693
+  },
+  "img2svg_refine.parquet": {
+    "nrows": 103746,
+    "sha256": "f08fa0c72384fd67e18fb68ce034626fef41562056b47dcad06e0a1d0f5c5a08",
+    "size": 1039397991
+  },
+  "img2latex_1.parquet": {
+    "nrows": 107671,
+    "sha256": "c01470a88c084da30bd10c526ac2797218acbb52c200bdb9e7d6efa345d8b819",
+    "size": 1373120732
+  },
+  "web2html_refine.parquet": {
+    "nrows": 92281,
+    "sha256": "385bdd1ea7b49a2b203063841e8053f11e62535ddd969e6e8cdc7ee3e6667d38",
+    "size": 3504164346
+  },
+  "img2svg_1.parquet": {
+    "nrows": 359649,
+    "sha256": "c138403895e4498e9d00b9e4c232685bcd075ab3b07c628d9c80c6c31d079c69",
+    "size": 4016072776
+  },
+  "plot2code_table.parquet": {
+    "nrows": 32087,
+    "sha256": "fc9dfad6db25842fbabd020895e3fe359025553aa4e413361ffae788d8685c5a",
+    "size": 4101854988
+  },
+  "plot2code_diagram.parquet": {
+    "nrows": 34960,
+    "sha256": "c507f9854ab955844ae466842d573a2ced9bdeef125394912d3f1b7e07417194",
+    "size": 6430980440
+  },
+  "web2html_1.parquet": {
+    "nrows": 200061,
+    "sha256": "4c772b6d7d992ab14ba0dd2d8ee60e0d5252beb5e4516abc61d1935a0c88f5c0",
+    "size": 6795236501
+  },
+  "chart2code_1.parquet": {
+    "nrows": 210137,
+    "sha256": "38470258bc6829309800ae36b3890e0b0d6dfe31a3d698f08d0112f573549eab",
+    "size": 10192123687
+  },
+  "chart2code_2.parquet": {
+    "nrows": 102510,
+    "sha256": "b3f25a8841a243a1e00bbc6d57447b0eea66f2f599b3bb28ca50e26a629523bf",
+    "size": 10679206921
+  },
+  "web2html_2.parquet": {
+    "nrows": 63277,
+    "sha256": "844102cc50d09519c08bd0a80f88c11ce2cc35d96f6cc6c79bb7764e95cb4096",
+    "size": 12297042525
+  },
+  "chart2code_refine.parquet": {
+    "nrows": 100000,
+    "sha256": "f9e935557edb11e2731b5ddebbda0180f5cb2df41bd9ee594559a9d88a29035f",
+    "size": 12921873292
+  }
+}
