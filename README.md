@@ -64,3 +64,7 @@ CUDA_VISIBLE_DEVICES=0,1,2,3 python -u scripts/train.py \
 python scripts/check_labels.py
 python -m unittest discover -s tests
 ```
+
+## 推理
+
+运行 `python -m pip install -r envs/infer.txt` 后，按[推理指南](INFERENCE.md)批量生成三个预算点的预测。支持单机多卡、断点续跑和只处理已有 checkpoint。
