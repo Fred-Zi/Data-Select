@@ -14,7 +14,8 @@ from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-LABELS = ROOT / "assets/vinci.tsv.gz"
+DEFAULT_METHOD = (ROOT / "assets/default-method.txt").read_text().strip()
+LABELS = Path("work/vinci30-labels") / DEFAULT_METHOD / "vinci.tsv.gz"
 SHARDS = json.loads((ROOT / "assets/shards.json").read_bytes())
 
 

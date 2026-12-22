@@ -15,9 +15,9 @@ from prepare_subset import LABELS, read_manifest, sha256
 from schedule import Schedule
 
 
-def metadata():
-    m = json.loads(LABELS.with_name('metadata.json').read_bytes())
-    read_manifest(LABELS)
+def metadata(labels=LABELS):
+    m = json.loads(labels.with_name('metadata.json').read_bytes())
+    read_manifest(labels)
     return m
 
 
@@ -293,6 +293,7 @@ def training_loop(args, meta, plan, rank, world, device):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--labels', type=Path, default=LABELS, help='Path to the generated vinci.tsv.gz')
     p.add_argument('--data-dir', type=Path)
     p.add_argument('--model-dir', type=Path)
     p.add_argument('--output-dir', type=Path)
@@ -314,7 +315,7 @@ def main():
         args.grad_accum = max(1, 16 // (args.num_gpus * args.batch_size))
     if args.grad_accum < 1 or not 0 < args.lr < 1:
         p.error('Invalid gradient accumulation or learning rate')
-    meta = metadata()
+    meta = metadata(args.labels)
     plan = Schedule(tuple(meta['cumulative']), args.num_gpus*args.batch_size*args.grad_accum, args.seed)
     if 'RANK' not in os.environ:
         print(json.dumps(dict(method=meta['method'], cumulative=plan.ends, global_batch=plan.global_batch,

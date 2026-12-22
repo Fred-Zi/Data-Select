@@ -1,4 +1,5 @@
 """Validate all ranks, band boundaries, source rows, unique keys and batch coverage on CPU."""
+import argparse
 from contextlib import closing
 import sqlite3
 import tempfile
@@ -11,11 +12,14 @@ from schedule import Schedule
 
 
 def main():
-    entry, sources = read_manifest(LABELS)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--labels', type=Path, default=LABELS)
+    labels = parser.parse_args().labels
+    entry, sources = read_manifest(labels)
     with tempfile.TemporaryDirectory() as root, closing(sqlite3.connect(Path(root)/'labels.sqlite')) as db:
         db.execute('PRAGMA journal_mode=OFF')
         db.execute('PRAGMA cache_size=-128000')
-        index_labels(db, LABELS, entry, sources, None)
+        index_labels(db, labels, entry, sources, None)
         print('Shard, cumulative 10%, cumulative 20%, cumulative 30%')
         for name, a, b, c in db.execute(
                 'SELECT shard, sum(position<=?), sum(position<=?), count(*) FROM labels GROUP BY shard ORDER BY shard',

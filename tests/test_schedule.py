@@ -6,7 +6,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 from schedule import Schedule
-from train import metadata
+from selection_labels import CUTS, POOLS, load_map
 
 
 class ScheduleTest(unittest.TestCase):
@@ -41,21 +41,14 @@ class ScheduleTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 Schedule(ends, 4)
 
-    def test_shipped_manifest(self):
-        info = metadata()
-        self.assertEqual(set(info['sources']), {'vinci'})
-        self.assertEqual(info['budget_population'], 1505863)
-        self.assertEqual(info['cumulative'], [150586, 301173, 451759])
-        self.assertGreaterEqual(info['population'], 451759)
-        self.assertEqual(Schedule(info['cumulative'], 16).milestones(), {9412: 10, 18824: 20, 28236: 30})
-        if 'task_quotas' in info:
-            prev = {}
-            for expected, level in zip(info['cumulative'], info['task_quotas'], strict=True):
-                self.assertEqual(sum(level.values()), expected)
-                for task, number in level.items():
-                    self.assertGreaterEqual(number, prev.get(task, 0))
-                prev = level
-        self.assertEqual(info['cumulative'][-1], info['files']['vinci.tsv.gz']['count'])
+    def test_shipped_maps(self):
+        self.assertEqual(Schedule(CUTS, 16).milestones(), {9412: 10, 18824: 20, 28236: 30})
+        for method, (n, k, _) in POOLS.items():
+            ids, names, shard, row = load_map(method)
+            self.assertTrue(k <= CUTS[0] < CUTS[-1] <= n)
+            self.assertEqual((len(ids), len(shard), len(row)), (n, n, n))
+            self.assertTrue(np.all(ids[1:] > ids[:-1]))
+            self.assertEqual(len(names), 15)
 
 
 if __name__ == '__main__':
